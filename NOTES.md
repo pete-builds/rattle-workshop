@@ -53,3 +53,13 @@ Docker fills an empty named volume from the image the first time it is mounted. 
 When the build installed Rust, rustup checked whether a newer rustup existed. It found none this time, but it could update itself later and drift from the pinned version.
 
 **Fix:** `setup.sh` now turns that off with `rustup set auto-self-update disable`. This was added after the first build had started, so it takes effect after the image is rebuilt and `setup.sh` runs again.
+
+## Timings
+
+Measured on a 24-thread desktop with the default settings (12 GB cap, 2 jobs, 6 CPUs).
+
+- Installing the Rust toolchain: under a minute.
+- Stage 0 (Cargo builds AnTT): 9 minutes, peaking near 5 GB.
+- Stage 1 began right after, with about 0.6 GB in use at the start.
+
+Later stages: to be filled in when the first build finishes.
