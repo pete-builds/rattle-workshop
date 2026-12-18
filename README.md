@@ -75,4 +75,4 @@ Then delete this folder. Copy anything you want to keep out of `projects/` first
 
 Share the recipe, not the results: never publish a built compiler or a built image. NOTES.md records every problem met while setting this up and how it was fixed.
 
-Rattle is licensed under Apache 2.0 by its authors. This workshop only downloads it.
+This workshop's own files are under the Apache License 2.0 (see LICENSE). Rattle is licensed under Apache 2.0 by its authors. This workshop only downloads it.
