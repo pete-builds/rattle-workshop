@@ -1,0 +1,75 @@
+-- The rule, written so a machine can check it. RULE.md explains each part in plain English.
+-- Text is a list of bytes. 35 is `#`, the mask.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, not, true, ℕ, ◌&&◌, ◌++◌, ◌+◌,
+    ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌
+
+-- Kinds of byte.
+abbrev pub is_blank : ℕ → Bool
+is_blank b = eqb b 32 || eqb b 9
+
+-- A byte that ends a secret's value: space, tab, line feed or carriage return.
+abbrev pub is_end : ℕ → Bool
+is_end b = is_blank b || eqb b 10 || eqb b 13
+
+-- `=` or `:`.
+abbrev pub is_sep : ℕ → Bool
+is_sep b = eqb b 61 || eqb b 58
+
+-- A letter, a digit or `_`.
+abbrev pub is_word : ℕ → Bool
+is_word b = (leb 97 b && leb b 122) || (leb 65 b && leb b 90) || (leb 48 b && leb b 57) || eqb b 95
+
+-- Upper case letters become lower case, so labels match in any letter case.
+abbrev pub lower : ℕ → ℕ
+lower b = cond (leb 65 b && leb b 90) (b + 32) b
+
+-- Whether two byte lists are the same.
+abbrev pub same : List ℕ → List ℕ → Bool
+same [] [] = true
+same [] (_ ∷ _) = false
+same (_ ∷ _) [] = false
+same (x ∷ xs) (y ∷ ys) = eqb x y && same xs ys
+
+-- The labels, as bytes: password, passwd, pwd, secret, token, api_key, apikey.
+abbrev pub is_label : List ℕ → Bool
+is_label w =
+  same w [ 112, 97, 115, 115, 119, 111, 114, 100 ] ||
+  same w [ 112, 97, 115, 115, 119, 100 ] ||
+  same w [ 112, 119, 100 ] ||
+  same w [ 115, 101, 99, 114, 101, 116 ] ||
+  same w [ 116, 111, 107, 101, 110 ] ||
+  same w [ 97, 112, 105, 95, 107, 101, 121 ] ||
+  same w [ 97, 112, 105, 107, 101, 121 ]
+
+-- Reading the text left to right, the reader is in one of three modes:
+--   0: ordinary text. `w` is the current word so far, in lower case.
+--   1: just after a label and its `=` or `:`, skipping spaces and tabs.
+--   2: inside a secret's value.
+
+-- What one byte becomes.
+abbrev pub out_byte : ℕ → ℕ → ℕ
+out_byte m b =
+  cond (eqb m 2) (cond (is_end b) b 35)
+    (cond (eqb m 1) (cond (is_end b) b 35) b)
+
+-- The mode after one byte.
+abbrev pub next_mode : ℕ → List ℕ → ℕ → ℕ
+next_mode m w b =
+  cond (eqb m 2) (cond (is_end b) 0 2)
+    (cond (eqb m 1) (cond (is_blank b) 1 (cond (is_end b) 0 2))
+      (cond (is_sep b && is_label w) 1 0))
+
+-- The current word after one byte.
+abbrev pub next_word : ℕ → List ℕ → ℕ → List ℕ
+next_word m w b = cond (eqb m 0) (cond (is_word b) (w ++ [ lower b ]) []) []
+
+abbrev pub scan : ℕ → List ℕ → List ℕ → List ℕ
+scan _ _ [] = []
+scan m w (b ∷ rest) = out_byte m b ∷ scan (next_mode m w b) (next_word m w b) rest
+
+-- The whole rule: what the tool must output for a text.
+abbrev pub blackout : List ℕ → List ℕ
+blackout text = scan 0 [] text

@@ -1,0 +1,35 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.blackout.crate.needs use same-returns-then-a-b-goal, same-loop-i-preserved-goal
+from Rattle.blackout.specs use same
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, refl
+from native.List use drop-length, length-drop, lengths, elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from std.List use append-nil, append_assoc
+
+-- Lists of different lengths are never the same.
+pub same-unequal : (a b : List ℕ) → length a ≢ length b → same a b ≡ false
+same-unequal [] [] differ = absurd (differ refl)
+same-unequal [] (_ ∷ _) _ = refl
+same-unequal (_ ∷ _) [] _ = refl
+same-unequal (x ∷ xs) (y ∷ ys) differ = grind (same-unequal xs ys (λ e. differ (grind (e))))
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, drop-length, lengths, same-unequal)
+
+-- At a byte where the two lists differ, the rest of the lists cannot be the same.
+pub same-returns-then-a-b {𝓁} : same-returns-then-a-b-goal {𝓁}
+same-returns-then-a-b known = grind (known.loop-i.invariant.2,
+  drop_next known.args.a.now known.loop-i.i known.element-a.is,
+  drop_next known.args.b.now known.loop-i.i known.element-b.is, known.if-a-b.is)
+
+-- At a byte where they match, the answer is still whatever the rest gives.
+pub same-loop-i-preserved {𝓁} : same-loop-i-preserved-goal {𝓁}
+same-loop-i-preserved known = grind (known.loop-i.invariant.0, known.loop-i.invariant.1, known.loop-i.invariant.2,
+  drop_next known.args.a.now known.loop-i.i known.element-a.is,
+  drop_next known.args.b.now known.loop-i.i known.element-b.is, known.if-a-b.is,
+  known.i.is, known.loop-i-test.is, known.len-3.ensures.value)

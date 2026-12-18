@@ -1,0 +1,27 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.blackout.crate.given use blackout-given, same-given
+from Rattle.blackout.specs use scan
+from Rattle.blackout.specs use blackout as blackout_spec
+from Rattle.blackout.specs use same as same_spec
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌,
+    ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌
+
+-- `same` walks both lists together. Up to i, they matched, so the answer is
+-- whatever the rest of the two lists gives.
+abbrev pub same {𝓁} : same-given {𝓁, _}
+same = record {
+  loop-i = λ now. (now.i ≤ length now.a.now) × (length now.a.now ≡ length now.b.now)
+    × (same_spec now.a.now now.b.now ≡ same_spec (drop now.i now.a.now) (drop now.i now.b.now));
+  loop-i-measure = λ now. length now.a - now.i;
+}
+
+-- What has been written so far, followed by what the rule says for the rest,
+-- is what the rule says for the whole text.
+abbrev pub blackout {𝓁} : blackout-given {𝓁, _}
+blackout = record {
+  loop-b = λ now. now.out ++ scan now.mode now.word now.b-iterator ≡ blackout_spec now.text.now;
+}

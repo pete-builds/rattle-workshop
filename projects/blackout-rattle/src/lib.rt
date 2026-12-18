@@ -1,0 +1,113 @@
+//! Blackout, the Rattle version: hides passwords and keys in text.
+//! The contract of `blackout` is the rule. Rattle proves the code meets it for every text.
+
+#![targets("x86_64-linux")]
+
+#[total]
+fn is_blank(b: u8) -> bool
+    ensures { result ≡ specs.is_blank b }
+{
+    b == 32 || b == 9
+}
+
+#[total]
+fn is_end(b: u8) -> bool
+    ensures { result ≡ specs.is_end b }
+{
+    is_blank(b) || b == 10 || b == 13
+}
+
+#[total]
+fn is_sep(b: u8) -> bool
+    ensures { result ≡ specs.is_sep b }
+{
+    b == 61 || b == 58
+}
+
+#[total]
+fn is_word(b: u8) -> bool
+    ensures { result ≡ specs.is_word b }
+{
+    (97 <= b && b <= 122) || (65 <= b && b <= 90) || (48 <= b && b <= 57) || b == 95
+}
+
+#[total]
+fn lower(b: u8) -> u8
+    ensures { result ≡ specs.lower b }
+{
+    if 65 <= b && b <= 90 { b + 32 } else { b }
+}
+
+#[total]
+fn same(a: &[u8], b: &[u8]) -> bool
+    ensures { result ≡ specs.same a.now b.now }
+{
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
+}
+
+#[total]
+fn is_label(w: &[u8]) -> bool
+    ensures { result ≡ specs.is_label w.now }
+{
+    same(w, b"password") || same(w, b"passwd") || same(w, b"pwd") || same(w, b"secret")
+        || same(w, b"token") || same(w, b"api_key") || same(w, b"apikey")
+}
+
+#[total]
+fn out_byte(m: u8, b: u8) -> u8
+    ensures { result ≡ specs.out_byte m b }
+{
+    if m == 2 {
+        if is_end(b) { b } else { 35 }
+    } else if m == 1 {
+        if is_end(b) { b } else { 35 }
+    } else {
+        b
+    }
+}
+
+#[total]
+fn next_mode(m: u8, w: &[u8], b: u8) -> u8
+    ensures { result ≡ specs.next_mode m w.now b }
+{
+    if m == 2 {
+        if is_end(b) { 0 } else { 2 }
+    } else if m == 1 {
+        if is_blank(b) { 1 } else if is_end(b) { 0 } else { 2 }
+    } else if is_sep(b) && is_label(w) {
+        1
+    } else {
+        0
+    }
+}
+
+/// Every byte of a secret becomes `#`, and every other byte stays exactly as it was.
+#[total]
+pub fn blackout(text: &[u8]) -> Vec<u8>
+    ensures { result ≡ specs.blackout text.now }
+{
+    let mut out = Vec::new();
+    let mut word = Vec::new();
+    let mut mode: u8 = 0;
+    for &b in text {
+        out.push(out_byte(mode, b));
+        let next = next_mode(mode, &word, b);
+        if mode == 0 && is_word(b) {
+            word.push(lower(b));
+        } else {
+            word = Vec::new();
+        }
+        mode = next;
+    }
+    out
+}

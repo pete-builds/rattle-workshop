@@ -1,0 +1,8 @@
+"""Blackout, the Rattle version: a Bazel module that uses the Rattle compiler built in this workshop."""
+
+bazel_dep(name = "rattle")
+local_path_override(
+    module_name = "rattle",
+    # Where the workshop keeps Rattle, inside the container.
+    path = "/toolchain/src/rattle/rattle",
+)
