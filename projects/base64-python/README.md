@@ -4,7 +4,7 @@ Base64 turns any bytes into text made of 64 safe letters, so the bytes can trave
 
 ## The rule
 
-Standard Base64, as in RFC 4648, with `=` padding and no line breaks.
+Standard Base64, as in RFC 4648 (the standard that defines Base64), with `=` padding and no line breaks.
 
 - **Encoding.** Every 3 bytes become 4 letters. The 64 letters are `A` to `Z`, `a` to `z`, `0` to `9`, `+` and `/`. A last group of 1 or 2 bytes is filled out with zero bits and ends in `==` or `=`.
 - **Decoding** accepts exactly what encoding can write, and nothing else. Anything else is **invalid**: a length that is not a multiple of 4, a byte that is not one of the 64 letters, padding anywhere but the end, or a last letter whose fill bits are not zero (see below).

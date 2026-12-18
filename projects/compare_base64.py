@@ -5,9 +5,14 @@
 - Python's own base64 module, in its strict mode (validate=True).
 
 The two halves follow one rule, so they must agree on every input, valid or not. Python's
-own module follows the same standard but is knowingly looser in one place: it accepts a
-last letter whose fill bits are not zero ("Zh==" gives "f"). Those cases are counted and
-shown, not hidden. Any other difference is a failure.
+own module follows the same standard but is knowingly looser in two places, and those
+cases are counted and shown, not hidden:
+
+- it accepts a last letter whose fill bits are not zero ("Zh==" gives "f"), and
+- on Python 3.12 (the workshop's), it accepts extra "=" after a text that is already
+  complete ("Zm9v=" gives "foo"). Python 3.13 refuses that.
+
+Any other difference is a failure.
 
 Run inside the workshop, from /work, after building the Rattle program:
     (cd base64-rattle && bazel build //cli:cli)

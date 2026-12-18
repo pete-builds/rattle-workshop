@@ -44,7 +44,7 @@ Rattle with proofs builds a debug binary here (the copy drops `o3 = True`), sinc
 What this says, and what it doesn't:
 
 - **Rattle's incremental claim holds here.** Without proofs, an edit becomes a working binary in about a millisecond, far under the README's 100 ms.
-- **Proofs cost seconds per edit, not milliseconds.** With proofs, an edit to the program takes about 2 seconds, and an edit to the proved code about 3 seconds. The first build takes over 2 minutes, nearly all of it checking Rattle's standard library. That happens once per machine and folder, not per edit.
+- **Proofs cost seconds per edit, not milliseconds.** With proofs, an edit to the program takes about 2 seconds, and an edit to the proved code about 3 seconds. The first build takes over 2 minutes. Most of that is building and checking Rattle's standard library, by inference rather than a separate measurement: once the library is built, a whole build of this crate takes a few seconds. It happens once per folder, not per edit.
 - **Go is not a like-for-like comparison.** `go build` starts a fresh process each time and always optimizes. Rattle's incremental session stays running and patches the binary. Rattle's unproved first build also starts with its standard library already built, while Go's first build compiles the parts of its library it needs. So "Rattle without proofs rebuilds faster than Go" is true of these measurements, but it compares a resident incremental compiler with a one-shot one.
 
 ## Run speed: encoding and decoding big files

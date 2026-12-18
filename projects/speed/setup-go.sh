@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs Go inside the workshop's toolchain volume, never on the host. Run from the
-# workshop: ./workshop.sh, then bash /work/speed/setup-go.sh (or with docker run, as RESULTS.md says).
+# workshop: ./workshop.sh, then bash /work/speed/setup-go.sh.
 # The version and its SHA-256 are pinned from https://go.dev/dl/?mode=json.
 set -euo pipefail
 version=go1.27.5

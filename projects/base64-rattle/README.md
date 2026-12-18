@@ -22,14 +22,14 @@ Zh==       is          invalid
 
 ## What was checked
 
-- **The proof:** `bazel build //:base64` succeeds and prints no axioms, so Rattle accepts every contract: the exact rule, round trip, letters only, length, and "only real encodings" for every input, and that `decode` never crashes.
+- **The proof:** `bazel build //:base64` succeeds and prints no axioms (facts assumed without proof; RULE.md explains), so Rattle accepts every contract: the exact rule, round trip, letters only, length, and "only real encodings" for every input, and that `decode` never crashes.
 - **The proof catches mistakes:** `check_proof_bites.sh` builds seven broken versions against the unchanged contracts, runs each one without proofs to show what it does wrong, and checks that Rattle refuses it. Rattle refuses all seven. A harmless rewording still passes.
-- **The weak-rule trap is real:** `bazel build //weak:weak` succeeds for an "encoder" that returns its input unchanged, because its only promise is the round trip.
+- **The weak-rule trap is real:** `bazel build //weak:weak` succeeds for an "encoder" that returns its input unchanged, because its only promise about Base64 is the round trip.
 - **The halves agree:** `../compare_base64.py` runs this program, the Python half and Python's own `base64` module on the same random inputs. The two halves agree on all of them. See `../README.md`.
 
 ## Proof effort
 
-An AI agent (Claude Code, using the instruction packs Rattle ships for AI agents) wrote the code and the proofs: 14 trial runs and 2 full builds, about 10 minutes by the clock from the first trial run to the passing build. Rattle's default tactic found most of the proof, including every check that no number overflows and no index goes out of bounds. The hand-written parts are two loop invariants, one answer for each way `decode` can return, and a few facts about the rule itself, proved by induction: that the rule's `decode` undoes its `encode`, and the other way round.
+An AI agent (Claude Code, using the instruction packs Rattle ships for AI agents) wrote the code and the proofs: 14 trial runs and 2 full builds, about 10 minutes by the clock from the first trial run to the passing build. Rattle's default tactic (its automatic proof search) found most of the proof, including every check that no number overflows and no index goes out of bounds. The hand-written parts are two loop invariants (a fact that stays true on every pass of a loop), one answer for each way `decode` can return, and a few facts about the rule itself, proved step by step over the length of the text: that the rule's `decode` undoes its `encode`, and the other way round.
 
 ## Run it
 

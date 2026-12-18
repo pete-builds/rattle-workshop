@@ -6,15 +6,15 @@ These are the contracts in `src/lib.rt`, each next to what it says. Rattle prove
 
 | Promise | The contract | What it says |
 |---|---|---|
-| 1. Round trip | `encode`: `ensures round_trip { specs.decode result ≡ Some data.now }` | Decoding what `encode` wrote gives back exactly the bytes it was given. |
+| 1. Round trip | `encode`: `ensures round_trip { specs.decode result ≡ Some data.now }` | Decoding what `encode` wrote gives back exactly the bytes it was given. (The clause uses the rule's decoder, `specs.decode`. The real `decode` is proved equal to it, by its `exact` clause below.) |
 | 2. Letters only | `encode`: `ensures letters_only { specs.letters_and_padding result }` | Every byte `encode` writes is one of the 64 letters or `=`. |
 | 2. Length | `encode`: `ensures length { length result ≡ 4 * ((length data.now + 2) / 3) }` | 4 letters for every 3 bytes, rounded up. `(n + 2) / 3` is n divided by 3, rounded up, in whole numbers. |
 | 3. Never crashes | `decode` is marked `#[total]` | On any input, `decode` returns, without crashing and without running forever. |
-| 3. Only real encodings | `decode`: `ensures canonical { (decoded : List ℕ) → result ≡ Some decoded → specs.encode decoded ≡ text.now }` | If `decode` accepts a text, that text is exactly what `encode` writes for the bytes it returned. Anything else gets `None`, which means "invalid". |
+| 3. Only real encodings | `decode`: `ensures canonical { (decoded : List ℕ) → result ≡ Some decoded → specs.encode decoded ≡ text.now }` | If `decode` accepts a text, that text is exactly what the rule's encoder writes for the bytes it returned (and the real `encode` is proved equal to the rule's). Anything else gets `None`, which means "invalid". |
 
 To read the clauses: `≡` means "equals", `→` means "implies", `Some x` is an answer and `None` is "invalid", `result` is what the function returns, and `data.now` or `text.now` is its input. `(decoded : List ℕ) → ...` means "for every list of numbers `decoded`, ...".
 
-Promises 1 and 3 together say that `decode` accepts **exactly** the texts `encode` can write, and gives back what was encoded. So there is one spelling of every value, and no other text gets through.
+Promises 1 and 3, together with the two `exact` clauses below, say that `decode` accepts **exactly** the texts `encode` can write, and gives back what was encoded. So there is one spelling of every value, and no other text gets through.
 
 Promise 2's letters are defined in one place, `specs/Lib.antt`:
 
@@ -50,7 +50,7 @@ decode:  ensures exact { result ≡ specs.decode text.now }
 | The fill bits must be zero | `last_one` refuses unless `b % 16` is 0, `last_two` unless `c % 4` is 0 |
 | Any other byte is invalid | `value` gives `None` for anything not among the 64 letters |
 
-You do not have to check this table to trust the promises: Rattle proves the promises from it. But it shows the promises are about real Base64, not some other code.
+**The promises alone do not make it standard Base64.** Any reversible code with one spelling per value, 64 letters and 4 letters per 3 bytes would also keep them, for example one with two letters swapped. That this is *standard* Base64 rests on this table, and on the cross-checks: `../compare_base64.py` and `../speed/run.py` find this program's output identical, byte for byte, to Python's and Go's own Base64 libraries on every valid input tried. So to trust the three promises, read the promises. To trust that it is standard Base64, also read this table, or trust those cross-checks.
 
 ## What a person has to check
 
@@ -66,7 +66,7 @@ The proof connects the code to the contracts. Nothing connects the contracts to 
 
 A promise can be proved and still not be enough. The folder `weak/` shows this on purpose.
 
-Its "encoder" returns its input unchanged, and its "decoder" does the same. That is useless: the output is not Base64. But the only promise it makes is the round trip:
+Its "encoder" returns its input unchanged, and its "decoder" does the same. That is useless: the output is not Base64. But its only promise about Base64 is the round trip (its other two clauses just say that `encode` and `decode` copy):
 
 ```
 round_trip: ensures round_trip { result ≡ Some data.now }
