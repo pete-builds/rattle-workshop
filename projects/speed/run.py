@@ -24,7 +24,7 @@ import subprocess
 import sys
 import time
 
-RUNS = 5
+RUNS = int(os.environ.get("RUNS", "5"))
 HERE = pathlib.Path(__file__).resolve().parent
 WORK = pathlib.Path("/tmp/speed-run")
 GO = "/toolchain/go1.27.5/go/bin/go"

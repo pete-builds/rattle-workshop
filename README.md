@@ -45,9 +45,14 @@ Run these from this folder.
 
 To stop the build: `docker stop rattle-bootstrap`. To start it over: `./start-build.sh`. A restart repeats the whole build, because Rattle's bootstrap clears its stages first, though the Rust download and some Cargo work are reused.
 
-## A worked example
+## Worked examples
 
-`projects/` holds a small demo built in this workshop: one tool that blacks out passwords in text, built twice, once in Python with tests and once in Rattle with a proof. [projects/README.md](projects/README.md) compares them in plain English. It is a learning demo, not a security tool.
+`projects/` holds two small demos built in this workshop. Each tool is built twice, once in Python with tests and once in Rattle with a proof:
+
+- **Blackout** blacks out passwords in text.
+- **Base64** turns bytes into text and back, with three promises a person can read in English, and measured speed against Go and Python.
+
+[projects/README.md](projects/README.md) compares them in plain English. An AI agent wrote the code and proofs. These are learning demos, not security tools.
 
 ## Memory settings
 

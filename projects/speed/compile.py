@@ -14,6 +14,10 @@ The three ways:
 The edit is the same kind for all three: the text of the usage line in the program's main
 file, with a new number each time, so no cache has seen it before. After each build the new
 binary is run, and must print the new usage line: a build that does not work does not count.
+
+For Rattle there is a second kind of edit, inside the proved library (src/lib.rt): a new
+one-line function, with a new number each time. Its proofs, and the library's, are checked
+again. After such a build the binary must still encode "foobar" as "Zm9vYmFy".
 """
 
 import json
@@ -26,7 +30,7 @@ import subprocess
 import sys
 import time
 
-RUNS = 5
+RUNS = int(os.environ.get("RUNS", "5"))
 HERE = pathlib.Path(__file__).resolve().parent
 RATTLE_SRC = HERE.parent / "base64-rattle"
 RATTLE = "/toolchain/src/rattle/rattle/build/rattle"
@@ -57,6 +61,20 @@ def edit(path):
     return tag
 
 
+def edit_library(path):
+    """Adds a one-line function, with a number no build has seen, to the proved library."""
+    global edits
+    edits += 1
+    with path.open("a") as f:
+        f.write(f"\n#[total] pub fn edition_{os.getpid()}_{edits}() -> u32 {{ {edits} }}\n")
+
+
+def encodes(binary):
+    run = subprocess.run([binary, "encode"], input=b"foobar", capture_output=True)
+    if run.stdout != b"Zm9vYmFy":
+        sys.exit(f"{binary} encodes foobar as {run.stdout!r}")
+
+
 def works(binary, tag):
     run = subprocess.run([binary], capture_output=True, text=True)
     if tag not in run.stderr:
@@ -80,8 +98,16 @@ def rattle_with_proofs():
         tag = edit(main)
         again.append(timed(["bazel", "build", "//cli:cli"], copy))
         works(copy / "bazel-bin" / "cli" / "cli", tag)
-    # Leave the copy's libraries built: the unproved build below uses them.
-    return first, again, copy
+    library = []
+    for _ in range(RUNS):
+        edit_library(copy / "src" / "lib.rt")
+        library.append(timed(["bazel", "build", "//cli:cli"], copy))
+        encodes(copy / "bazel-bin" / "cli" / "cli")
+    # The unproved build below takes Rattle's standard library from here, built once, untimed,
+    # as Rattle's README describes.
+    libs = [f"@rattle//library/{c}" for c in LIBS]
+    subprocess.run(["bazel", "build", "--output_groups=code", *libs], cwd=copy, capture_output=True, check=True)
+    return first, again, library, copy
 
 
 def rattle_without_proofs(proved_copy):
@@ -120,9 +146,17 @@ def rattle_without_proofs(proved_copy):
         wait_ok()
         again.append(time.perf_counter() - start)
         works(out, tag)
+    library = []
+    for _ in range(RUNS):
+        edit_library(copy / "src" / "lib.rt")
+        start = time.perf_counter()
+        session.stdin.write("\n")
+        wait_ok()
+        library.append(time.perf_counter() - start)
+        encodes(out)
     session.stdin.close()
     session.wait()
-    return first, again
+    return first, again, library
 
 
 def go():
@@ -148,16 +182,20 @@ def go():
 def main():
     WORK.mkdir(parents=True, exist_ok=True)
     results = {}
-    first, again, proved_copy = rattle_with_proofs()
-    results["Rattle with proofs (bazel build)"] = {"first build": first, "edit, then build": again}
-    first, again = rattle_without_proofs(proved_copy)
-    results["Rattle without proofs (rattle build --unproved)"] = {"first build": first, "edit, then build": again}
+    first, again, library, proved_copy = rattle_with_proofs()
+    results["Rattle with proofs (bazel build)"] = {"first build": first, "edit, then build": again,
+                                                   "library edit, then build": library}
+    print("Rattle with proofs:", first, again, library, flush=True)
+    first, again, library = rattle_without_proofs(proved_copy)
+    results["Rattle without proofs (rattle build --unproved)"] = {"first build": first, "edit, then build": again,
+                                                                  "library edit, then build": library}
+    print("Rattle without proofs:", first, again, library, flush=True)
     first, again = go()
     results["Go (go build)"] = {"first build": first, "edit, then build": again}
     (HERE / "compile.json").write_text(json.dumps(results, indent=2) + "\n")
     for tool, kinds in results.items():
         for kind, times in kinds.items():
-            print(f"{tool:50} {kind:18} median {statistics.median(times):9.3f} s   runs "
+            print(f"{tool:50} {kind:26} median {statistics.median(times):9.3f} s   runs "
                   + " ".join(f"{t:.3f}" for t in times))
 
 

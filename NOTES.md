@@ -73,3 +73,36 @@ After the build, Rattle's own first example passed: `echo hello | bazel run //te
 The compiler built from the pinned commit had this SHA-256: `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. If your build prints a different one, the build was not identical to this one.
 
 An early guess of 10 to 16 hours, scaled from Rattle's quoted 4 to 6 hours on a bigger machine, was far too pessimistic. Stage 1 runs JOBS jobs at a time, and with JOBS=2 it used about two CPUs throughout. The later stages are fast.
+
+## 9. AnTT can write a byte as a letter
+
+The first demo's rule spells its labels as byte numbers (112 is `p`), so a reader needs a number table. AnTT also accepts byte literals as in Rust: `b'A'` is 65, `b'='` is 61. The Base64 rule uses them, and reads as letters.
+
+## 10. `data` is a reserved word in AnTT
+
+A contract clause such as `(data : List ℕ) → ...` is refused: `data` declares a type in AnTT. A function parameter called `data` is fine, since the clause sees it as `data.now`. Pick another name for a variable you bind inside a clause.
+
+## 11. A loop is named after the first variable in its condition
+
+`while data.len() - i >= 3` makes a loop called `loop-data`, not `loop-i`. A label, `'groups: while ...`, gives it a name you choose.
+
+## 12. A refusal is not always an open goal
+
+Removing a branch from the code removes the goals for it, so the hand-written answers no longer fit, and Rattle refuses with "no such goal" instead of "goals that its tactic doesn't prove". That is still Rattle refusing, but it does not by itself show the broken code is wrong. `check_proof_bites.sh` therefore also builds each broken copy without proofs (`rattle build --unproved`) and runs it beside the proved program, to show its answer breaks the rule.
+
+## 13. Python's base64 module is looser than the rule
+
+Even with `validate=True`, Python's `base64.b64decode` accepts a last letter with non-zero fill bits (`Zh==` gives `f`). Python 3.12, the workshop's version, also accepts extra `=` after a complete text (`Zm9v=` gives `foo`). Python 3.13 refuses that one ("Excess padding not allowed"). `compare_base64.py` counts both kinds separately and fails on any other difference.
+
+## 14. Don't edit a crate while Bazel builds it
+
+A `bazel build` started in the background read the source while new functions were being added to it. It passed, and a later full build of the finished crate settled the question, but a result from that first build can't be trusted to describe either version. Wait for a build to finish before editing what it builds.
+
+## Timings for the Base64 demo
+
+Same machine. Every number below is measured.
+
+- The proof: 14 trial runs (`bazel run //:base64.dev`) and 2 full builds, about 10 minutes by the clock from the first trial run to a passing `bazel build //:base64`. The first trial run in the new module took 38 seconds, most of it checking Rattle's standard library. A full build of the finished crate, with the library already checked, took 6 seconds.
+- `check_proof_bites.sh`: 8 builds (7 broken versions and the control), about 40 seconds in all.
+- `compare_base64.py`: about 2 seconds for 6,256 inputs, each run through the Rattle program once or twice.
+- Compile and run speed: see `projects/speed/RESULTS.md`. `compile.py` took about 12 minutes, `run.py` about 3.
