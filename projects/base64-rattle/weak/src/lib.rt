@@ -1,6 +1,8 @@
 //! The weak-rule trap. This "encoder" returns its input unchanged, and its "decoder" does
-//! the same. That is useless: the output is not Base64 at all. But the only promise asked
-//! for here is the round trip, and Rattle proves it anyway.
+//! the same. That is useless: the output is not Base64 at all. But the only promise about
+//! Base64 asked for here is the round trip, and Rattle proves it anyway. (The clauses on
+//! encode and decode only say that they copy. They are there because Rattle checks
+//! round_trip against the contracts of the functions it calls, not their code.)
 
 #![targets("x86_64-linux")]
 

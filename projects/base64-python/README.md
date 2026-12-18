@@ -17,7 +17,7 @@ f          becomes     Zg==
 Three promises follow from the rule:
 
 1. **Round trip.** Decoding what was encoded gives back exactly the original bytes.
-2. **Letters only.** The encoder writes only the 64 letters plus `=` padding, and its output is 4 letters for every 3 bytes, rounded up.
+2. **Letters only.** The encoder writes only the 64 letters plus `=` padding, and its output is 4 characters (letters or `=`) for every 3 bytes, rounded up.
 3. **Never crashes.** The decoder never crashes, on any input, and says "invalid" for anything that is not exactly what the encoder would write.
 
 This is the same rule the Rattle version proves. The code here does not use Python's own `base64` module, so comparing them checks two separate programs. (The same AI agent wrote both.) `../compare_base64.py` checks all three against each other.

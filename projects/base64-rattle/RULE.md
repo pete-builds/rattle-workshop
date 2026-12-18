@@ -8,7 +8,7 @@ These are the contracts in `src/lib.rt`, each next to what it says. Rattle prove
 |---|---|---|
 | 1. Round trip | `encode`: `ensures round_trip { specs.decode result ≡ Some data.now }` | Decoding what `encode` wrote gives back exactly the bytes it was given. (The clause uses the rule's decoder, `specs.decode`. The real `decode` is proved equal to it, by its `exact` clause below.) |
 | 2. Letters only | `encode`: `ensures letters_only { specs.letters_and_padding result }` | Every byte `encode` writes is one of the 64 letters or `=`. |
-| 2. Length | `encode`: `ensures length { length result ≡ 4 * ((length data.now + 2) / 3) }` | 4 letters for every 3 bytes, rounded up. `(n + 2) / 3` is n divided by 3, rounded up, in whole numbers. |
+| 2. Length | `encode`: `ensures length { length result ≡ 4 * ((length data.now + 2) / 3) }` | 4 characters (letters or `=`) for every 3 bytes, rounded up. `(n + 2) / 3` is n divided by 3, rounded up, in whole numbers. |
 | 3. Never crashes | `decode` is marked `#[total]` | On any input, `decode` returns, without crashing and without running forever. |
 | 3. Only real encodings | `decode`: `ensures canonical { (decoded : List ℕ) → result ≡ Some decoded → specs.encode decoded ≡ text.now }` | If `decode` accepts a text, that text is exactly what the rule's encoder writes for the bytes it returned (and the real `encode` is proved equal to the rule's). Anything else gets `None`, which means "invalid". |
 

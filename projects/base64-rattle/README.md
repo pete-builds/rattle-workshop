@@ -16,8 +16,8 @@ Zh==       is          invalid
 | `src/lib.rt` | The code, `encode` and `decode`, with their contracts |
 | `specs/Lib.antt` | The rule, standard Base64, written so a machine can check it |
 | `proofs/` | The proof that the code meets the contracts. Nobody needs to read it: Rattle checks it |
-| `cli/` | A small program around the two functions: `cli encode` or `cli decode`, from standard input to standard output |
-| `weak/` | The weak-rule trap: a do-nothing "encoder" that a round-trip-only contract lets through |
+| `cli/` | A small program around the two functions: `cli encode` or `cli decode`, reading its input stream (standard input) and writing its output stream (standard output) |
+| `weak/` | The weak-rule trap: a do-nothing "encoder" that a contract whose only Base64 promise is the round trip lets through |
 | `check_proof_bites.sh` | Shows that Rattle refuses broken versions of the code |
 
 ## What was checked

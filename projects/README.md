@@ -36,24 +36,26 @@ Every "caught", "refused" and "agree" above comes with a control, which shows th
 1. **A proof removes the need to read the code.** You review the contract, plus the short unproved program around it and a check that no proof is switched off (RULE.md lists these), and trust Rattle to check the rest. With tests, you also have to trust that the tests ask enough.
 2. **The rule can be readable, or not.** Blackout's rule is a scanner with modes and byte numbers: checking it against the English is real work. Base64's headline promises are each one line: "decoding what was encoded gives back the bytes", "every byte written is one of the 64 letters or `=`", "anything the decoder accepts is exactly what the encoder writes". A person can check those without a number table. The more a rule says *what* must be true instead of *how* to compute it, the easier it is to review. But a short promise can leave things open: these three would also hold for a Base64 with two letters swapped. Pinning it to the standard still takes the longer, exact rule, or the cross-checks against Python's and Go's libraries.
 3. **A weak rule proves a useless tool.** Each Rattle half has a `weak/` folder. Blackout's: a tool that blacks out everything passes a rule that only says "same length, each byte kept or `#`". Base64's: an "encoder" that returns its input unchanged passes a rule whose only Base64 promise is "round trip" (its other clauses only say that it copies). Both rules sound right and ask for too little. Tests fall into the same trap, which is why both Python halves check both directions.
-4. **Neither check says whether the rule is the right rule.** Blackout misses bare keys like `sk-live123` and names like `DB_PASSWORD=x`. Base64 here refuses line breaks and the URL-safe letters. Those are choices a person has to make.
+4. **Neither check says whether the rule is the right rule.** Blackout misses bare keys like `sk-live123` and names like `DB_PASSWORD=x`. Base64 here refuses line breaks and the URL-safe letters (`-` and `_` in place of `+` and `/`, a variant used in web addresses). Those are choices a person has to make.
 5. **Python's own Base64 is looser than the standard's strict reading.** It accepts `Zh==` as `f`, a second spelling of the same byte. The Rattle proof rules that out for this decoder. `compare_base64.py` shows where Python's module differs, and counts each kind.
 
 ## Speed
 
 All measured on one desktop. Each number is the median (the middle value) of 5 runs. Details, fairness notes and every run's time: [speed/RESULTS.md](speed/RESULTS.md).
 
+Go is another programming language, and C is the language Python's own Base64 module is written in.
+
 **From a one-line edit to a working binary:**
 
 | | First build | After an edit |
 |---|---|---|
-| Rattle, with proofs (debug build) | 139 s (builds and checks Rattle's standard library once) | 2.1 s, or 3.4 s when the edit is in the proved code |
+| Rattle, with proofs (a debug build, defined below) | 139 s (builds and checks Rattle's standard library once) | 2.1 s, or 3.4 s when the edit is in the proved code |
 | Rattle, without proofs | 33 ms (its standard library already built) | about 4 ms (a running incremental session: it redoes only what the edit changed) |
 | Go | 1.7 s (compiles the parts of Go's library it uses) | 0.20 s |
 
 These are not like-for-like: the notes under each row say what each build includes.
 
-Rattle's README aims for "less than 100ms from an edit to a binary in incremental mode". Without proofs, that holds here. With proofs, each edit costs a couple of seconds. (A **debug build** is quick to make but not optimized for speed; the speed test below uses Rattle's optimized build, `o3`.)
+Rattle's README aims for "less than 100ms from an edit to a binary in incremental mode". Without proofs, that holds here (timed from asking the running session to rebuild, not from saving the file). With proofs, each edit costs a couple of seconds. (A **debug build** is quick to make but not optimized for speed; the speed test below uses Rattle's optimized build, `o3`.)
 
 **Encoding and decoding 100 MiB (about 105 million bytes) of random bytes**, each tool run as a program that reads a file and writes one:
 

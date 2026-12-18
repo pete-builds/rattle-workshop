@@ -49,7 +49,7 @@ What this says, and what it doesn't:
 
 ## Run speed: encoding and decoding big files
 
-Each tool is run as a program that reads a file on its standard input (the stream a program reads from) and writes its standard output (the stream it writes to) to a file. Before anything was timed, `run.py` checked that all four tools give identical output, byte for byte, both ways, at both sizes. The input is random bytes from a fixed seed.
+Each tool is run as a program that reads a file on its standard input (the stream a program reads from) and writes its standard output (the stream it writes to) to a file. Before timing each size, `run.py` checked that all four tools give identical output, byte for byte, both ways, at both sizes. The input is random bytes from a fixed seed.
 
 
 **10 MiB of random bytes** (measured, median of 5; speed is MiB of original data per second)
@@ -76,6 +76,6 @@ What each comparison is, and isn't, fair for:
 - **Go:** Go's own `encoding/base64`, a tuned library, called from a short program (`go/main.go`). Its decoder is set to strict mode, so it refuses non-zero fill bits like the rule. It also skips line breaks, which the rule doesn't, but the test files have none.
 - **Python half:** this demo's plain Python, about 16 MiB/s encoding and 7 MiB/s decoding. It is here to show the cost of plain Python, not as a contender.
 - **Python's base64 module:** Python calling C code. It is the fastest encoder here, and ties Go at decoding 100 MiB. Each run also includes starting Python, which matters more at 10 MiB than at 100 MiB. That start-up time was not measured on its own.
-- **10 MiB times are short**, so starting each program and the machine's noise matter more there: Go's 10 MiB times ranged from 27 to 67 ms across its five runs. Prefer the 100 MiB numbers.
+- **10 MiB times are short**, so starting each program and the machine's noise matter more there: Go's 10 MiB encode times ranged from 28 to 67 ms across its five runs. Prefer the 100 MiB numbers.
 
 In short, as measured at 100 MiB: the proved Rattle program, untuned, encodes at about 240 MiB/s and decodes at about 150 MiB/s. It takes 1.4 to 2.9 times as long as tuned Go and C, and is 15 to 22 times faster than plain Python. Nothing here is a proof about speed: the proof is about the answers.
