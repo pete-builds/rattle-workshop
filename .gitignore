@@ -9,8 +9,8 @@ target/
 logs/
 *.log
 
-# Credentials and anything shaped like them. Narrow on purpose: the demo project is
-# itself about secrets, so a broad "*secret*" pattern would hide real work.
+# Credentials and anything shaped like them. Narrow on purpose: a broad pattern such as
+# "*secret*" would also hide ordinary work, such as a project about secrets.
 .env
 .env.*
 !.env.example
@@ -24,8 +24,8 @@ credentials.json
 .credentials.json
 *.token
 .netrc
-.claude/
-.config/
+/.claude/
+/.config/
 
 # Editor and OS clutter.
 .DS_Store

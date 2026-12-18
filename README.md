@@ -2,7 +2,7 @@
 
 A container setup for building the Rattle compiler once and then writing Rattle programs, with Claude Code inside the container to help.
 
-Built with Rattle. This project is not made by, affiliated with, or endorsed by Anthropic.
+Builds Anthropic's open-source Rattle compiler. This project is not made by, affiliated with, or endorsed by Anthropic.
 
 **Read this first:**
 
@@ -12,9 +12,9 @@ Built with Rattle. This project is not made by, affiliated with, or endorsed by 
 ## What you need
 
 - Linux on x86-64 with AVX2 (Rattle's requirement).
-- Docker, or Podman with a `docker` command. Rootless Podman works: the scripts notice it and map your user ID correctly.
+- Docker (run as root, the usual setup), or Podman with a `docker` command. Rootless Podman works: the scripts notice it and map your user ID correctly. Rootless Docker is untested: files written in `projects/` may end up owned by a different user.
 - About 16 GB of memory. The build is capped at 12 GB by default.
-- About 60 GB of free disk where Docker keeps its data. The compiler build itself needs much less. Rattle's full test suite needs about 100 GB, and this workshop does not run it.
+- At least 25 GB of free disk where Docker keeps its data. One full build used about 20 GB: 18.9 GB in the `rattle-toolchain` volume and 1.1 GB for the image. Rattle's full test suite needs about 100 GB, and this workshop does not run it.
 - Network access during the build.
 
 Nothing is installed on your computer outside Docker. The only folder shared with the container is `projects/`.
@@ -27,11 +27,11 @@ So that the build comes out the same for everyone:
 |---|---|
 | Rattle | commit `3237c1496bb7566637d2bacf51c67d8c984d4e56` of https://github.com/anthropics/rattle |
 | Base image | `ubuntu:24.04` at digest `sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18` |
-| Ubuntu packages | the Ubuntu snapshot archive of 2026-12-18 |
+| Ubuntu packages | the Ubuntu snapshot archive of 2026-12-18, except the first `ca-certificates`, which is needed to reach the snapshot |
 | rustup | 1.29.4, checked by SHA-256 |
 | Rust toolchain | `nightly-2026-08-15`, named by Rattle's own `antt/rust-toolchain.toml` |
 | Bazelisk | v1.31.0, checked by SHA-256. Rattle's `.bazelversion` then picks Bazel 9.3.1 |
-| Claude Code | 2.1.345, from Anthropic's official installer. It updates itself after that |
+| Claude Code | 2.1.345, from Anthropic's official installer. The installer script itself is not checksummed, and Claude Code updates itself after install |
 
 ## The steps
 
@@ -39,7 +39,7 @@ Run these from this folder.
 
 1. `./build-image.sh` builds the image, a few minutes.
 2. `./setup.sh` clones Rattle at the pinned commit and installs its two Agent Skills (`rattle` and `antt`) for Claude Code.
-3. `./start-build.sh` starts the compiler build in the background. With the default settings it took 3 hours 2 minutes on a 24-thread desktop, almost all of it in Stage 1. NOTES.md has the time of each stage. The log can be quiet for a long time. That is normal.
+3. `./start-build.sh` starts the compiler build in the background. With the default settings it took 3 hours 2 minutes on a 24-thread desktop, about three quarters of it in Stage 1. NOTES.md has the time of each stage. The log can be quiet for a long time. That is normal.
 4. `./status.sh` shows progress at any time. The build is done when it says `Result: SUCCESS` and `Compiler: built`. The log then includes `Stages 4 and 5 are equal`.
 5. `./workshop.sh` opens a shell in the workshop once the build is done. Type `claude` there and run `/login` the first time. That login is separate from any Claude login on your computer and is kept in the `rattle-home` volume.
 

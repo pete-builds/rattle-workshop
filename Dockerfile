@@ -1,9 +1,11 @@
 # A workshop image for building and writing Rattle programs.
-# Built with Rattle. Not affiliated with or endorsed by Anthropic.
+# Builds Anthropic's open-source Rattle compiler. Not affiliated with or endorsed by Anthropic.
 #
-# Everything is pinned so the image builds the same way on another machine:
-# the base image digest, the apt snapshot date, rustup, and bazelisk.
-# The Rust toolchain itself is pinned by antt/rust-toolchain in the Rattle repo.
+# Pinned so the image builds the same way on another machine: the base image digest,
+# the apt snapshot date, rustup and bazelisk by checksum, and Claude Code by version.
+# Two exceptions: the first ca-certificates comes from the live archive (see below),
+# and Claude Code's installer script is fetched without a checksum.
+# The Rust toolchain itself is pinned by antt/rust-toolchain.toml in the Rattle repo.
 
 FROM docker.io/library/ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
 

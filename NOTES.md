@@ -20,9 +20,9 @@ Stage 2 starts a compile for each part of the compiler as soon as the parts belo
 
 ## 3. A 16 GB computer cannot give the build 14 GB
 
-The first plan was a 14 GB cap with 3 jobs. On a computer with 16 GB in total, and a desktop and browsers already using about half of it, a 14 GB build would run the whole computer out of memory before the container reached its own cap. The kernel would then kill whatever it chose, which might be the desktop.
+The first plan was a 14 GB cap with 3 jobs. On a computer with 16 GB in total, with a desktop and browsers using about 7 GB at setup time, a 14 GB build would run the whole computer out of memory before the container reached its own cap. The kernel would then kill whatever it chose, which might be the desktop.
 
-**Fix:** the default cap is 12 GB with 2 jobs and 6 CPUs. Closing browsers while the build runs leaves it more room. On a 32 GB computer, use something like `RATTLE_MEMORY=28g RATTLE_JOBS=6 RATTLE_CPUS=12`.
+**Fix:** the default cap is 12 GB with 2 jobs and 6 CPUs. Closing browsers while the build runs leaves it more room: during the actual run, with browsers closed, the rest of the computer used about 3.5 to 4.5 GB. On a 32 GB computer, use something like `RATTLE_MEMORY=28g RATTLE_JOBS=6 RATTLE_CPUS=12`.
 
 ## 4. "docker" may really be rootless Podman
 
@@ -62,11 +62,13 @@ Measured on a 24-thread desktop with the default settings (12 GB cap, 2 jobs, 6 
 - Stage 0 (Cargo builds AnTT): 9 minutes, peaking near 5 GB.
 - Stage 1 (AnTT builds a first, slow compiler): 2 hours 21 minutes, peaking near 4 GB. It translates the compiler in 2,679 batches, surveys what the program needs in rounds until a round finds nothing new, then generates code. Near its end it prints that 11 functions aren't compiled. Rattle's README calls that note harmless.
 - Stage 2 (the first compiler builds the whole compiler, 209 parts in order): 23 minutes. The log names each part as it starts, which is the best progress counter.
-- Memory peak: 11.2 GB of the 12 GB cap, read from the container's `memory.peak` during Stage 2 and again at the end of Stage 3 (unchanged). It was not read during Stages 4 and 5, which were over in minutes. That peak is the reason not to lower the cap below 12 GB with 6 CPUs.
+- Memory peak: 11.2 GB of the 12 GB cap, read from the container's `memory.peak` during Stage 2 and again at the end of Stage 3 (unchanged). It was not read during Stages 4 and 5, which were over in minutes. Careful: `memory.peak` includes the file cache, which grows to fill whatever room the cap leaves, so this is not what the build strictly needs. The memory the build itself held, seen in `docker stats`, never went above about 5 GB in the checks made. A smaller cap may work, but it has not been tested.
 - Stage 3 (a dev build of the compiler, which the Stage 2 compiler builds): 4.5 minutes. The compiler that Stage 2 made is fast.
 - Stage 4 (the same at full optimization, O3): 2.5 minutes. It prints many lines starting `note:` about calls the optimizer leaves alone. They are information, not errors.
 - Stage 5 (Stage 4 again, built by Stage 4's compiler): 1.5 minutes, then the check that Stages 4 and 5 are equal, byte for byte. They were.
 - **Total: 3 hours 2 minutes.** Nearly all of it is Stage 1. Once the first fast compiler exists (end of Stage 2), each later stage takes minutes.
+
+After the build, Rattle's own first example passed: `echo hello | bazel run //tests/programs/cat`, run from `rattle/` inside the workshop, proved the program and printed `hello`. It took 3 minutes, which included downloading Bazel 9.3.1 and checking Rattle's standard library on first use.
 
 The compiler built from the pinned commit had this SHA-256: `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. If your build prints a different one, the build was not identical to this one.
 

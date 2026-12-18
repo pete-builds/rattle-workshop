@@ -10,6 +10,8 @@ export JOBS
 cpus=${RATTLE_CPUS:-$(nproc)}
 [ "$cpus" -le "$(nproc)" ] || cpus=$(nproc)
 
+[ -d "$src/.git" ] || { echo "error: Rattle is not cloned yet. Run ./setup.sh first." >&2; exit 1; }
+
 mkdir -p "$logs"
 [ ! -f "$logs/bootstrap.log" ] || mv "$logs/bootstrap.log" "$logs/bootstrap.previous.log"
 echo RUNNING > "$logs/bootstrap.status"
@@ -17,7 +19,7 @@ echo RUNNING > "$logs/bootstrap.status"
 build() {
   set -euo pipefail
   echo "=== Started $(date -u '+%F %T') UTC. JOBS=$JOBS, CPUs=$cpus, Rattle commit $(git -C "$src" rev-parse HEAD)"
-  # The Rust toolchain named in antt/rust-toolchain, plus the musl target the build links against.
+  # The Rust toolchain named in antt/rust-toolchain.toml, plus the musl target the build links against.
   cd "$src/antt"
   rustup toolchain install
   rustup target add x86_64-unknown-linux-musl

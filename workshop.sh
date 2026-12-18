@@ -15,5 +15,5 @@ mkdir -p "$workshop_dir/projects"
 # A terminal gets an interactive session. A script or pipe gets plain input and output.
 tty_args=(-i)
 [ -t 0 ] && [ -t 1 ] && tty_args+=(-t)
-exec "$ENGINE" run --rm "${tty_args[@]}" --name rattle-workshop --hostname rattle-workshop "${run_args[@]}" \
+exec "$ENGINE" run --rm "${tty_args[@]}" --hostname rattle-workshop "${run_args[@]}" \
   -v "$workshop_dir/projects:/work" -w /work "$RATTLE_IMAGE" "${@:-bash}"
