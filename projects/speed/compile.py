@@ -1,0 +1,165 @@
+"""Measures the time from a one-line edit to a working binary, for three ways of building a
+Base64 program. Run inside the workshop, from /work/speed, after setup-go.sh:
+
+    python3 compile.py            # 5 runs of each, prints medians and writes compile.json
+
+The three ways:
+- Rattle with proofs: `bazel build //cli:cli` in a copy of ../base64-rattle. Every build
+  checks every proof it touches. The copy builds a debug binary (o3 = True removed), since
+  Rattle's speed aim is about debug builds.
+- Rattle without proofs: `rattle build --unproved`, and `--incremental` for edits, as
+  Rattle's README describes. Rattle's standard library is taken already built by Bazel.
+- Go: `go build` of go/main.go, which uses Go's own encoding/base64.
+
+The edit is the same kind for all three: the text of the usage line in the program's main
+file, with a new number each time, so no cache has seen it before. After each build the new
+binary is run, and must print the new usage line: a build that does not work does not count.
+"""
+
+import json
+import os
+import pathlib
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import time
+
+RUNS = 5
+HERE = pathlib.Path(__file__).resolve().parent
+RATTLE_SRC = HERE.parent / "base64-rattle"
+RATTLE = "/toolchain/src/rattle/rattle/build/rattle"
+GO = "/toolchain/go1.27.5/go/bin/go"
+WORK = pathlib.Path("/tmp/speed-compile")
+LIBS = ["core", "os", "access", "heap", "global", "alloc", "std"]
+edits = 0
+
+
+def timed(cmd, cwd, env=None):
+    start = time.perf_counter()
+    run = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+    took = time.perf_counter() - start
+    if run.returncode != 0:
+        sys.exit(f"failed: {' '.join(cmd)}\n{run.stdout[-2000:]}\n{run.stderr[-2000:]}")
+    return took
+
+
+def edit(path):
+    """Changes the usage line to a text no build has seen. Returns the new text."""
+    global edits
+    edits += 1
+    tag = f"usage {os.getpid()}-{edits}:"
+    text = path.read_text()
+    new = re.sub(r"usage[^:\n]*:", tag, text, count=1)
+    assert new != text, path
+    path.write_text(new)
+    return tag
+
+
+def works(binary, tag):
+    run = subprocess.run([binary], capture_output=True, text=True)
+    if tag not in run.stderr:
+        sys.exit(f"{binary} did not print the new usage line {tag!r}: {run.stderr!r}")
+
+
+def rattle_with_proofs():
+    copy = WORK / "rattle-proved"
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(RATTLE_SRC, copy, symlinks=True, ignore=shutil.ignore_patterns("bazel-*"))
+    build = copy / "cli" / "BUILD.bazel"
+    build.write_text(build.read_text().replace("    o3 = True,\n", ""))
+    main = copy / "cli" / "src" / "main.rs"
+    first, again = [], []
+    for _ in range(RUNS):
+        subprocess.run(["bazel", "clean"], cwd=copy, capture_output=True, check=True)
+        tag = edit(main)
+        first.append(timed(["bazel", "build", "//cli:cli"], copy))
+        works(copy / "bazel-bin" / "cli" / "cli", tag)
+    for _ in range(RUNS):
+        tag = edit(main)
+        again.append(timed(["bazel", "build", "//cli:cli"], copy))
+        works(copy / "bazel-bin" / "cli" / "cli", tag)
+    # Leave the copy's libraries built: the unproved build below uses them.
+    return first, again, copy
+
+
+def rattle_without_proofs(proved_copy):
+    copy = WORK / "rattle-unproved"
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(RATTLE_SRC, copy, symlinks=True, ignore=shutil.ignore_patterns("bazel-*"))
+    lib = proved_copy / "bazel-bin" / "external" / "rattle+" / "library"
+    out = copy / "cli-unproved"
+    cmd = [RATTLE, "build", "--unproved", "--crate-name", "cli", "--output", str(out),
+           "--library-crates", ",".join(LIBS), *[f"{c}={lib / c / (c + '.rti')}" for c in LIBS],
+           "base64=src/lib.rt,core,std", "cli=cli/src/main.rs,base64,core,std"]
+    main = copy / "cli" / "src" / "main.rs"
+    first = []
+    for _ in range(RUNS):
+        out.unlink(missing_ok=True)
+        tag = edit(main)
+        first.append(timed(cmd, copy))
+        works(out, tag)
+    again = []
+    session = subprocess.Popen(cmd[:2] + ["--incremental"] + cmd[2:], cwd=copy, stdin=subprocess.PIPE,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, bufsize=1)
+
+    def wait_ok():
+        for line in session.stdout:
+            if line.strip() == "ok":
+                return
+            if line.strip() == "failed":
+                sys.exit("incremental build failed")
+        sys.exit("incremental session ended")
+
+    wait_ok()  # its own first build
+    for _ in range(RUNS):
+        tag = edit(main)
+        start = time.perf_counter()
+        session.stdin.write("\n")
+        wait_ok()
+        again.append(time.perf_counter() - start)
+        works(out, tag)
+    session.stdin.close()
+    session.wait()
+    return first, again
+
+
+def go():
+    copy = WORK / "go"
+    shutil.rmtree(copy, ignore_errors=True)
+    shutil.copytree(HERE / "go", copy)
+    env = dict(os.environ, GOTOOLCHAIN="local", GOFLAGS="-mod=mod", GOPATH=str(WORK / "gopath"),
+               GOCACHE=str(WORK / "gocache"), GOTELEMETRY="off")
+    main = copy / "main.go"
+    first, again = [], []
+    for _ in range(RUNS):
+        shutil.rmtree(WORK / "gocache", ignore_errors=True)
+        tag = edit(main)
+        first.append(timed([GO, "build", "-o", "b64", "."], copy, env))
+        works(copy / "b64", tag)
+    for _ in range(RUNS):
+        tag = edit(main)
+        again.append(timed([GO, "build", "-o", "b64", "."], copy, env))
+        works(copy / "b64", tag)
+    return first, again
+
+
+def main():
+    WORK.mkdir(parents=True, exist_ok=True)
+    results = {}
+    first, again, proved_copy = rattle_with_proofs()
+    results["Rattle with proofs (bazel build)"] = {"first build": first, "edit, then build": again}
+    first, again = rattle_without_proofs(proved_copy)
+    results["Rattle without proofs (rattle build --unproved)"] = {"first build": first, "edit, then build": again}
+    first, again = go()
+    results["Go (go build)"] = {"first build": first, "edit, then build": again}
+    (HERE / "compile.json").write_text(json.dumps(results, indent=2) + "\n")
+    for tool, kinds in results.items():
+        for kind, times in kinds.items():
+            print(f"{tool:50} {kind:18} median {statistics.median(times):9.3f} s   runs "
+                  + " ".join(f"{t:.3f}" for t in times))
+
+
+if __name__ == "__main__":
+    main()

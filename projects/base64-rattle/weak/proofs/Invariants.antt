@@ -1,0 +1,11 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.weak.crate.given use encode-given
+from RattleGenerated.Prelude use List, ◌++◌, ◌≡◌
+
+-- What has been copied, followed by what is left, is the whole input.
+abbrev pub encode {𝓁} : encode-given {𝓁, _}
+encode = record {
+  loop-b = λ now. now.out ++ now.b-iterator ≡ now.data.now;
+}

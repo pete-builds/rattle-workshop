@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_library")
+
+# The weak-rule trap: a useless "encoder" that a round-trip-only contract lets through. See RULE.md.
+rattle_library(
+    name = "weak",
+    deps = ["@rattle//library/std"],
+)

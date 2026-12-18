@@ -1,0 +1,34 @@
+//! The weak-rule trap. This "encoder" returns its input unchanged, and its "decoder" does
+//! the same. That is useless: the output is not Base64 at all. But the only promise asked
+//! for here is the round trip, and Rattle proves it anyway.
+
+#![targets("x86_64-linux")]
+
+/// Copies the bytes. No letters, no padding.
+#[total]
+pub fn encode(data: &[u8]) -> Vec<u8>
+    ensures { result ≡ data.now }
+{
+    let mut out = Vec::new();
+    for &b in data {
+        out.push(b);
+    }
+    out
+}
+
+/// Copies them back, and never says "invalid".
+#[total]
+pub fn decode(text: &[u8]) -> Option<Vec<u8>>
+    ensures { result ≡ Some text.now }
+{
+    Some(encode(text))
+}
+
+/// The only promise: decoding what was encoded gives back exactly the original bytes.
+#[total]
+pub fn round_trip(data: &[u8]) -> Option<Vec<u8>>
+    ensures round_trip { result ≡ Some data.now }
+{
+    let text = encode(data);
+    decode(&text)
+}

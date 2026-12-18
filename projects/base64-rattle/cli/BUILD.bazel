@@ -1,0 +1,12 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# A small program around the proved functions: `cli encode` or `cli decode` reads standard
+# input and writes the result to standard output. Only `encode` and `decode` carry proofs.
+rattle_binary(
+    name = "cli",
+    o3 = True,
+    deps = [
+        "//:base64",
+        "@rattle//library/std",
+    ],
+)
