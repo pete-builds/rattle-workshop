@@ -60,6 +60,7 @@ Measured on a 24-thread desktop with the default settings (12 GB cap, 2 jobs, 6 
 
 - Installing the Rust toolchain: under a minute.
 - Stage 0 (Cargo builds AnTT): 9 minutes, peaking near 5 GB.
-- Stage 1 began right after, with about 0.6 GB in use at the start.
+- Stage 1 (AnTT builds a first, slow compiler): 2 hours 21 minutes, peaking near 4 GB. It translates the compiler in 2,679 batches, surveys what the program needs in rounds until a round finds nothing new, then generates code. Near its end it prints that 11 functions aren't compiled. Rattle's README calls that note harmless.
+- Stage 2 (the first compiler builds the whole compiler, 209 parts in order): started 2 hours 31 minutes after the build began. The log names each part as it starts, which is the best progress counter.
 
-Later stages: to be filled in when the first build finishes.
+Later stages: to be filled in as they finish.
