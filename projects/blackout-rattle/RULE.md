@@ -4,7 +4,7 @@
 
 > Every byte of a secret becomes `#`, and every other byte stays exactly as it was.
 
-A **secret** is the value after a label, and nothing else. A label is `password`, `passwd`, `pwd`, `secret`, `token`, `api_key` or `apikey`, in any letter case, followed by `=` or `:`. The value starts after any spaces or tabs, and runs to the next space, tab, line break or the end of the text.
+A **secret** is the value after a label, and nothing else. A label is `password`, `passwd`, `pwd`, `secret`, `token`, `api_key` or `apikey`, in any letter case, directly followed by `=` or `:`, and not glued to a letter, digit or `_` in front. The value starts after any spaces or tabs, and runs to the next space, tab, line break or the end of the text.
 
 ## What the machine checks
 
@@ -18,7 +18,7 @@ It says: whatever text goes in, what comes out is exactly what `specs.blackout` 
 
 ## What a person has to check
 
-The proof connects the code to `specs/Lib.antt`. Nothing connects `specs/Lib.antt` to the English rule above. **That step is the human's job.** Beyond the one contract line above, you do not need to read the code in `src/` or the proofs in `proofs/`. You do have to trust Rattle itself to check them, as the last section says.
+The proof connects the code to `specs/Lib.antt`. Nothing connects `specs/Lib.antt` to the English rule above. **That step is the human's job.** Beyond the one contract line above, you do not need to read the code in `src/` or the proofs in `proofs/`. Three short checks remain: that `BUILD.bazel` has no `proved = False` and no `axioms` (either would switch proofs off or assume facts without proof), that the build prints no axioms, and that you remember the program in `cli/` around the function is not itself proved. You also have to trust Rattle to check the proofs, as the last section says.
 
 Here is the English rule beside its formal version, piece by piece:
 
@@ -55,6 +55,9 @@ This is the point a person reviewing a rule has to keep in mind: **a proof says 
 These are choices, not bugs. A reviewer should decide if they are acceptable.
 
 - Bare keys with no label, such as `sk-live123`, are left alone.
+- Names that contain a label, such as `DB_PASSWORD=x` or `GITHUB_TOKEN=y`, are left alone: the label is glued to a word.
+- A space before the `=`, as in `password = hunter2`, means no label is found.
+- JSON, such as `{"password": "hunter2"}`, is left alone: a quote sits between the label and the `:`.
 - A label glued to a word, such as `mypassword=x`, is left alone.
 - A value with a space inside it, such as `password="two words"`, is hidden only up to the space.
 - Labels not on the list, such as `pass=` or `auth=`, are left alone.

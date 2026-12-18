@@ -46,6 +46,11 @@ def suite_passes():
 
 
 def main():
+    if "--control" in sys.argv:
+        # The correct tool, dressed up as a broken one. The checker must report it as missed,
+        # which shows that a clean result is not an accident of a broken checker.
+        BROKEN.clear()
+        BROKEN["control: actually the correct tool"] = real
     if not suite_passes():
         print("The tests fail on the real tool. Fix that first.")
         return 1

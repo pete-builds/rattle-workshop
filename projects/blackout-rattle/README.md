@@ -28,7 +28,7 @@ user=bob password=hunter2 host=db     becomes     user=bob password=####### host
 
 ## Proof effort
 
-Most of the proof was found by Rattle's default tactic. The hand-written parts are two loop invariants, one fact about lists, and two short answers about comparing bytes. The weak-rule trap needed one more short answer.
+Most of the proof was found by Rattle's default tactic. The hand-written parts are two loop invariants, one fact about lists, and two short answers about comparing bytes. The weak-rule trap needed one more loop invariant and one short answer.
 
 ## Run it
 

@@ -25,11 +25,8 @@ try "hides everything" refused src/lib.rt "out.push(out_byte(mode, b));" "out.pu
 try "hides nothing" refused src/lib.rt "out.push(out_byte(mode, b));" "out.push(b);"
 try "forgets the label token" refused src/lib.rt '|| same(w, b"token") ' ''
 try "ignores letter case" refused src/lib.rt "word.push(lower(b));" "word.push(b);"
-try "lets a secret run past a line break" refused src/lib.rt \
-  "if m == 2 {
-        if is_end(b) { b } else { 35 }" \
-  "if m == 2 {
-        if is_blank(b) { b } else { 35 }"
+# A line feed (10) no longer ends a secret, so the secret runs on into the next line.
+try "lets a secret run past a line break" refused src/lib.rt "is_blank(b) || b == 10 || b == 13" "is_blank(b) || b == 13"
 try "control: a harmless rewording" passes src/lib.rt "b == 61 || b == 58" "b == 58 || b == 61"
 
 rm -rf "$copy"
