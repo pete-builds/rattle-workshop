@@ -1,8 +1,8 @@
 from RattleGenerated.Prelude use ThisTarget
 mod invariants ⦃this_target : ThisTarget⦄ where
 
-from Rattle.base64.crate.given use encode-given
-from Rattle.base64.specs use encode as encode_spec
+from Rattle.base64.crate.given use decode-given, encode-given
+from Rattle.base64.specs use decode as decode_spec, encode as encode_spec, join
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, drop, eqb, false, length, true, ℕ, ◌&&◌, ◌++◌, ◌+◌, ◌-◌,
@@ -14,4 +14,12 @@ abbrev pub encode {𝓁} : encode-given {𝓁, _}
 encode = record {
   groups = λ now. (now.i ≤ length now.data.now) × (now.out ++ encode_spec (drop now.i now.data.now) ≡ encode_spec now.data.now);
   groups-measure = λ now. length now.data - now.i;
+}
+
+-- The bytes decoded so far, joined to what the rule says for the groups not yet read,
+-- is what the rule says for the whole text.
+abbrev pub decode {𝓁} : decode-given {𝓁, _}
+decode = record {
+  groups = λ now. (now.i ≤ length now.text.now) × (decode_spec now.text.now ≡ join (Some now.out) (decode_spec (drop now.i now.text.now)));
+  groups-measure = λ now. length now.text - now.i;
 }

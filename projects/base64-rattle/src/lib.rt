@@ -19,12 +19,33 @@ fn letter(v: u8) -> u8
     }
 }
 
+#[total]
+fn value(c: u8) -> Option<u8>
+    ensures exact { result ≡ specs.value c }
+    ensures below { (v : ℕ) → result ≡ Some v → v < 64 }
+{
+    if b'A' <= c && c <= b'Z' {
+        Some(c - b'A')
+    } else if b'a' <= c && c <= b'z' {
+        Some(c - b'a' + 26)
+    } else if b'0' <= c && c <= b'9' {
+        Some(c - b'0' + 52)
+    } else if c == b'+' {
+        Some(62)
+    } else if c == b'/' {
+        Some(63)
+    } else {
+        None
+    }
+}
+
 /// Every 3 bytes become 4 letters. A last group of 1 or 2 bytes ends in "==" or "=".
 #[total]
 pub fn encode(data: &[u8]) -> Vec<u8>
     ensures exact { result ≡ specs.encode data.now }
     ensures letters_only { specs.letters_and_padding result }
     ensures length { length result ≡ 4 * ((length data.now + 2) / 3) }
+    ensures round_trip { specs.decode result ≡ Some data.now }
 {
     let mut out = Vec::new();
     let mut i = 0;
@@ -54,4 +75,63 @@ pub fn encode(data: &[u8]) -> Vec<u8>
         out.push(b'=');
     }
     out
+}
+
+/// Gives back the bytes that `encode` turned into this text, or None if no bytes encode to it.
+#[total]
+pub fn decode(text: &[u8]) -> Option<Vec<u8>>
+    ensures exact { result ≡ specs.decode text.now }
+    ensures canonical { (decoded : List ℕ) → result ≡ Some decoded → specs.encode decoded ≡ text.now }
+{
+    let mut out = Vec::new();
+    let mut i = 0;
+    'groups: while i < text.len() {
+        if text.len() - i < 4 {
+            return None;
+        }
+        let w = text[i];
+        let x = text[i + 1];
+        let y = text[i + 2];
+        let z = text[i + 3];
+        let a = match value(w) {
+            Some(v) => v,
+            None => return None,
+        };
+        let b = match value(x) {
+            Some(v) => v,
+            None => return None,
+        };
+        if text.len() - i == 4 && z == b'=' {
+            if y == b'=' {
+                if b % 16 != 0 {
+                    return None;
+                }
+                out.push(a * 4 + b / 16);
+                return Some(out);
+            }
+            let c = match value(y) {
+                Some(v) => v,
+                None => return None,
+            };
+            if c % 4 != 0 {
+                return None;
+            }
+            out.push(a * 4 + b / 16);
+            out.push(b % 16 * 16 + c / 4);
+            return Some(out);
+        }
+        let c = match value(y) {
+            Some(v) => v,
+            None => return None,
+        };
+        let d = match value(z) {
+            Some(v) => v,
+            None => return None,
+        };
+        out.push(a * 4 + b / 16);
+        out.push(b % 16 * 16 + c / 4);
+        out.push(c % 4 * 64 + d);
+        i += 4;
+    }
+    Some(out)
 }

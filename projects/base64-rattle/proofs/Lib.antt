@@ -3,13 +3,23 @@ mod proofs ⦃this_target : ThisTarget⦄ where
 
 from Rattle.core.specs.Lemmas.Auto use auto
 from Rattle.base64.crate.needs use encode-groups-preserved-goal, encode-returns-clause-exact-goal,
-    encode-returns-clause-letters_only-goal, encode-returns-clause-length-goal
-from Rattle.base64.specs use encode as encode_spec, is_letter, letter, letters_and_padding, pad
+    encode-returns-clause-letters_only-goal, encode-returns-clause-length-goal,
+    decode-groups-preserved-goal, decode-returns-clause-exact-goal, decode-returns-then-len-lt4-clause-exact-goal,
+    decode-returns-in-None-clause-exact-goal, decode-returns-in-None-2-clause-exact-goal,
+    decode-returns-then-b-ne0-clause-exact-goal, decode-returns-then-y-eq61-clause-exact-goal,
+    decode-returns-in-None-3-clause-exact-goal, decode-returns-then-c-ne0-clause-exact-goal,
+    decode-returns-then-z-eq61-clause-exact-goal, decode-returns-in-None-4-clause-exact-goal,
+    decode-returns-in-None-5-clause-exact-goal, encode-returns-clause-round_trip-goal,
+    decode-returns-then-y-eq61-clause-canonical-goal, decode-returns-then-z-eq61-clause-canonical-goal,
+    decode-returns-clause-canonical-goal
+from Rattle.base64.specs use
+    decode as decode_spec, encode as encode_spec, group, is_empty, is_letter, join, last_one, last_two, letter,
+    letters_and_padding, pad, value
 from Prim.Native.Nat use suc, zero
 from RattleGenerated.Prelude use
     Bool, List, None, Option, Some, [], cond, drop, eqb, false, inl, inr, length, true, ℕ, ◌%◌, ◌&&◌, ◌*◌,
-    ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, refl
-from native.List use drop-length, drop_of_length-le, length-drop, lengths, elements
+    ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, refl, ⊤
+from native.List use get_elem?, drop-length, drop_of_length-le, length-drop, lengths, elements
 from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
 from std.List use append-nil, append_assoc
 
@@ -19,6 +29,21 @@ pub ruleset default_tactic = (auto, append-nil, append_assoc, lengths)
 pub encode-three : (a b c : ℕ) (rest : List ℕ) → encode_spec (a ∷ b ∷ c ∷ rest)
   ≡ [ letter (a / 4), letter (a % 4 * 16 + b / 16), letter (b % 16 * 4 + c / 64), letter (c % 64) ] ++ encode_spec rest
 encode-three a b c rest = refl
+
+-- Joining is associative.
+pub join-assoc : (xs ys : List ℕ) (rest : Option (List ℕ)) → join (Some xs) (join (Some ys) rest) ≡ join (Some (xs ++ ys)) rest
+join-assoc xs ys None = refl
+join-assoc xs ys (Some zs) = grind (append_assoc)
+
+-- A group that is not the padded last one.
+pub decode-plain : (w x y z : ℕ) (rest : List ℕ) → (is_empty rest && eqb z pad) ≡ false
+  → decode_spec (w ∷ x ∷ y ∷ z ∷ rest) ≡ join (group (value w) (value x) (value y) (value z)) (decode_spec rest)
+decode-plain w x y z rest h = rw h refl
+
+-- The padded last group.
+pub decode-padded : (w x y z : ℕ) → eqb z pad ≡ true
+  → decode_spec (w ∷ x ∷ y ∷ z ∷ []) ≡ cond (eqb y pad) (last_one (value w) (value x)) (last_two (value w) (value x) (value y))
+decode-padded w x y z h = rw h refl
 
 pub encode-one : (a : ℕ) → encode_spec (a ∷ []) ≡ [ letter (a / 4), letter (a % 4 * 16), pad, pad ]
 encode-one a = refl
@@ -100,3 +125,357 @@ encode-returns-clause-letters_only known =
 pub encode-returns-clause-length {𝓁} : encode-returns-clause-length-goal {𝓁}
 encode-returns-clause-length known =
   grind (encode-returns-clause-exact known, encode-length known.args.data.now)
+
+-- Four bytes read at i are the front of the rest of the text.
+pub front4 : (t : List ℕ) (i : ℕ) {w x y z : ℕ} → get_elem? t i ≡ Some w → get_elem? t (i + 1) ≡ Some x
+  → get_elem? t (i + 2) ≡ Some y → get_elem? t (i + 3) ≡ Some z → drop i t ≡ w ∷ x ∷ y ∷ z ∷ drop (i + 4) t
+front4 t i hw hx hy hz = grind (drop_next t i hw, drop_next t (i + 1) hx, drop_next t (i + 2) hy, drop_next t (i + 3) hz)
+
+-- 1 to 3 bytes are never a whole group.
+pub decode-short : (r : List ℕ) → 0 < length r → length r < 4 → decode_spec r ≡ None
+decode-short [] h _ = absurd (omega (lengths, h))
+decode-short (a ∷ []) _ _ = refl
+decode-short (a ∷ b ∷ []) _ _ = refl
+decode-short (a ∷ b ∷ c ∷ []) _ _ = refl
+decode-short (a ∷ b ∷ c ∷ d ∷ r) _ h = absurd (grind (lengths, h))
+
+-- The rest after i is empty exactly when i is at the end.
+pub rest-empty : (t : List ℕ) (i : ℕ) → length t ≤ i → is_empty (drop i t) ≡ true
+rest-empty t i h = grind (drop_of_length-le t {i = i} h)
+
+pub rest-full : (t : List ℕ) (i : ℕ) → i < length t → is_empty (drop i t) ≡ false
+rest-full t i h = go (drop i t) refl
+  where
+    go : (r : List ℕ) → drop i t ≡ r → is_empty (drop i t) ≡ false
+    go [] e = absurd (grind (lengths, length-drop i t, e, h))
+    go (_ ∷ _) e = grind (e)
+
+-- A letter that is not one of the 64 makes its group fail.
+pub fail-w : (w x y z : ℕ) (r : List ℕ) → value w ≡ None → decode_spec (w ∷ x ∷ y ∷ z ∷ r) ≡ None
+fail-w w x y z r h = grind (h)
+
+pub fail-x : (w x y z : ℕ) (r : List ℕ) → value x ≡ None → decode_spec (w ∷ x ∷ y ∷ z ∷ r) ≡ None
+fail-x w x y z r h = grind (h)
+
+pub decode-groups-preserved {𝓁} : decode-groups-preserved-goal {𝓁}
+decode-groups-preserved known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let plain : (is_empty (drop (i + 4) t) && eqb known.element-text-4.value pad) ≡ false =
+    elim known.not-then-len-eq4.branch
+      [ inl way ↦ grind (rest-full t (i + 4) (omega (way.if-len-eq4.is, known.len-3.ensures.value, known.if-len-lt4.is, known.len-2.ensures.value)))
+      | inr way ↦ grind (way.if-z-eq61.is) ] in
+  let unpadded = decode-plain known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value (drop (i + 4) t) plain in
+  let a = known.in-Some.field-0 in
+  let b = known.in-Some-value.field-0 in
+  let c = known.in-Some-value-3.field-0 in
+  let d = known.in-Some-value-4.field-0 in
+  let three : group (value known.element-text.value) (value known.element-text-2.value) (value known.element-text-3.value)
+      (value known.element-text-4.value) ≡ Some [ a * 4 + b / 16, b % 16 * 16 + c / 4, c % 4 * 64 + d ] =
+    grind (known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact, known.in-Some-value.is,
+      known.value-3.ensures.exact, known.in-Some-value-3.is, known.value-4.ensures.exact, known.in-Some-value-4.is) in
+  ( omega (known.if-len-lt4.is, known.len-2.ensures.value, known.i.is)
+  , grind (known.groups.invariant.1, front, unpadded, three,
+      join-assoc known.groups.out [ a * 4 + b / 16, b % 16 * 16 + c / 4, c % 4 * 64 + d ] (decode_spec (drop (i + 4) t)),
+      known.push-2.ensures.value, known.push-3.ensures.value, known.push-4.ensures.value, known.i.is, append_assoc) )
+
+pub decode-returns-clause-exact {𝓁} : decode-returns-clause-exact-goal {𝓁}
+decode-returns-clause-exact known =
+  let t = known.args.text.now in
+  let empty : drop known.groups.i t ≡ [] = drop_of_length-le t {i = known.groups.i} (omega (known.groups-test.is, known.len.ensures.value)) in
+  grind (known.groups.invariant.1, empty, append-nil)
+
+pub decode-returns-then-len-lt4-clause-exact {𝓁} : decode-returns-then-len-lt4-clause-exact-goal {𝓁}
+decode-returns-then-len-lt4-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let short : decode_spec (drop i t) ≡ None = decode-short (drop i t)
+    (grind (lengths, length-drop i t, known.groups-test.is, known.len.ensures.value))
+    (grind (lengths, length-drop i t, known.if-len-lt4.is, known.len-2.ensures.value)) in
+  grind (known.groups.invariant.1, short)
+
+pub decode-returns-in-None-clause-exact {𝓁} : decode-returns-in-None-clause-exact-goal {𝓁}
+decode-returns-in-None-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (front, fail-w known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value (drop (i + 4) t) (grind (known.value.ensures.exact, known.in-None.is))) in
+  grind (known.groups.invariant.1, inner)
+
+pub decode-returns-in-None-2-clause-exact {𝓁} : decode-returns-in-None-2-clause-exact-goal {𝓁}
+decode-returns-in-None-2-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (front, fail-x known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value (drop (i + 4) t) (grind (known.value-2.ensures.exact, known.in-None-value.is))) in
+  grind (known.groups.invariant.1, inner)
+
+pub decode-returns-then-b-ne0-clause-exact {𝓁} : decode-returns-then-b-ne0-clause-exact-goal {𝓁}
+decode-returns-then-b-ne0-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let last : drop (i + 4) t ≡ [] = drop_of_length-le t {i = i + 4} (omega (known.if-len-eq4.is, known.len-3.ensures.value)) in
+  let zpad : eqb known.element-text-4.value pad ≡ true = grind (known.if-z-eq61.is) in
+  let whole : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ [] = grind (front, last) in
+  let padded = decode-padded known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value zpad in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (whole, padded, known.if-y-eq61.is, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.if-b-ne0.is) in
+  grind (known.groups.invariant.1, inner)
+
+pub decode-returns-then-y-eq61-clause-exact {𝓁} : decode-returns-then-y-eq61-clause-exact-goal {𝓁}
+decode-returns-then-y-eq61-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let last : drop (i + 4) t ≡ [] = drop_of_length-le t {i = i + 4} (omega (known.if-len-eq4.is, known.len-3.ensures.value)) in
+  let zpad : eqb known.element-text-4.value pad ≡ true = grind (known.if-z-eq61.is) in
+  let whole : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ [] = grind (front, last) in
+  let padded = decode-padded known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value zpad in
+  let inner : decode_spec (drop i t) ≡ Some [ known.in-Some.field-0 * 4 + known.in-Some-value.field-0 / 16 ] =
+    grind (whole, padded, known.if-y-eq61.is, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.if-b-ne0.is) in
+  grind (known.groups.invariant.1, inner, known.push.ensures.value)
+
+pub decode-returns-in-None-3-clause-exact {𝓁} : decode-returns-in-None-3-clause-exact-goal {𝓁}
+decode-returns-in-None-3-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let last : drop (i + 4) t ≡ [] = drop_of_length-le t {i = i + 4} (omega (known.if-len-eq4.is, known.len-3.ensures.value)) in
+  let zpad : eqb known.element-text-4.value pad ≡ true = grind (known.if-z-eq61.is) in
+  let whole : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ [] = grind (front, last) in
+  let padded = decode-padded known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value zpad in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (whole, padded, known.if-y-eq61.is, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.value-then-z-eq61.ensures.exact, known.in-None-value-2.is) in
+  grind (known.groups.invariant.1, inner)
+
+pub decode-returns-then-c-ne0-clause-exact {𝓁} : decode-returns-then-c-ne0-clause-exact-goal {𝓁}
+decode-returns-then-c-ne0-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let last : drop (i + 4) t ≡ [] = drop_of_length-le t {i = i + 4} (omega (known.if-len-eq4.is, known.len-3.ensures.value)) in
+  let zpad : eqb known.element-text-4.value pad ≡ true = grind (known.if-z-eq61.is) in
+  let whole : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ [] = grind (front, last) in
+  let padded = decode-padded known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value zpad in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (whole, padded, known.if-y-eq61.is, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.value-then-z-eq61.ensures.exact, known.in-Some-value-2.is, known.if-c-ne0.is) in
+  grind (known.groups.invariant.1, inner)
+
+pub decode-returns-then-z-eq61-clause-exact {𝓁} : decode-returns-then-z-eq61-clause-exact-goal {𝓁}
+decode-returns-then-z-eq61-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let last : drop (i + 4) t ≡ [] = drop_of_length-le t {i = i + 4} (omega (known.if-len-eq4.is, known.len-3.ensures.value)) in
+  let zpad : eqb known.element-text-4.value pad ≡ true = grind (known.if-z-eq61.is) in
+  let whole : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ [] = grind (front, last) in
+  let padded = decode-padded known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value zpad in
+  let a = known.in-Some.field-0 in
+  let b = known.in-Some-value.field-0 in
+  let c = known.in-Some-value-2.field-0 in
+  let inner : decode_spec (drop i t) ≡ Some [ a * 4 + b / 16, b % 16 * 16 + c / 4 ] =
+    grind (whole, padded, known.if-y-eq61.is, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.value-then-z-eq61.ensures.exact, known.in-Some-value-2.is, known.if-c-ne0.is) in
+  grind (known.groups.invariant.1, inner, known.push-then-z-eq61.ensures.value, known.push-then-z-eq61-2.ensures.value, append_assoc)
+
+pub decode-returns-in-None-4-clause-exact {𝓁} : decode-returns-in-None-4-clause-exact-goal {𝓁}
+decode-returns-in-None-4-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let plain : (is_empty (drop (i + 4) t) && eqb known.element-text-4.value pad) ≡ false =
+    elim known.not-then-len-eq4.branch
+      [ inl way ↦ grind (rest-full t (i + 4) (omega (way.if-len-eq4.is, known.len-3.ensures.value, known.if-len-lt4.is, known.len-2.ensures.value)))
+      | inr way ↦ grind (way.if-z-eq61.is) ] in
+  let unpadded = decode-plain known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value (drop (i + 4) t) plain in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (front, unpadded, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.value-3.ensures.exact, known.in-None-value-3.is) in
+  grind (known.groups.invariant.1, inner)
+
+pub decode-returns-in-None-5-clause-exact {𝓁} : decode-returns-in-None-5-clause-exact-goal {𝓁}
+decode-returns-in-None-5-clause-exact known =
+  let t = known.args.text.now in
+  let i = known.groups.i in
+  let front : drop i t ≡ known.element-text.value ∷ known.element-text-2.value ∷ known.element-text-3.value ∷ known.element-text-4.value ∷ drop (i + 4) t =
+    front4 t i known.element-text.is known.element-text-2.is known.element-text-3.is known.element-text-4.is in
+  let plain : (is_empty (drop (i + 4) t) && eqb known.element-text-4.value pad) ≡ false =
+    elim known.not-then-len-eq4.branch
+      [ inl way ↦ grind (rest-full t (i + 4) (omega (way.if-len-eq4.is, known.len-3.ensures.value, known.if-len-lt4.is, known.len-2.ensures.value)))
+      | inr way ↦ grind (way.if-z-eq61.is) ] in
+  let unpadded = decode-plain known.element-text.value known.element-text-2.value known.element-text-3.value known.element-text-4.value (drop (i + 4) t) plain in
+  let inner : decode_spec (drop i t) ≡ None =
+    grind (front, unpadded, known.value.ensures.exact, known.in-Some.is, known.value-2.ensures.exact,
+      known.in-Some-value.is, known.value-3.ensures.exact, known.in-Some-value-3.is, known.value-4.ensures.exact,
+      known.in-None-value-4.is) in
+  grind (known.groups.invariant.1, inner)
+
+-- Spec facts for the round trip.
+
+-- The letter of a number below 64 decodes back to it, and is never the padding byte.
+pub value-letter : (v : ℕ) → v < 64 → value (letter v) ≡ Some v
+value-letter v h = grind
+
+pub letter-not-pad : (v : ℕ) → eqb (letter v) pad ≡ false
+letter-not-pad v = grind
+
+-- Every item is a byte.
+abbrev pub bytes : List ℕ → Type 0
+bytes [] = ⊤
+bytes (a ∷ rest) = (a < 256) × bytes rest
+
+pub each-bytes : (xs : List ℕ) → ((i x : ℕ) → get_elem? xs i ≡ Some x → x < 256) → bytes xs
+each-bytes [] _ = tt
+each-bytes (a ∷ rest) h = (h 0 a refl, each-bytes rest (λ i x e. h (suc i) x e))
+
+pub decode-encode : (xs : List ℕ) → bytes xs → decode_spec (encode_spec xs) ≡ Some xs
+decode-encode [] _ = refl
+decode-encode (a ∷ []) h =
+  grind (value-letter (a / 4) (omega (h.0)), value-letter (a % 4 * 16) (omega (h.0)), letter-not-pad (a / 4))
+decode-encode (a ∷ b ∷ []) h =
+  grind (value-letter (a / 4) (omega (h.0)), value-letter (a % 4 * 16 + b / 16) (omega (h.1.0)),
+    value-letter (b % 16 * 4) (omega (h.1.0)), letter-not-pad (b % 16 * 4))
+decode-encode (a ∷ b ∷ c ∷ rest) h =
+  grind (encode-three a b c rest, value-letter (a / 4) (omega (h.0)), value-letter (a % 4 * 16 + b / 16) (omega (h.1.0)),
+    value-letter (b % 16 * 4 + c / 64) (omega (h.1.1.0)), value-letter (c % 64) (omega), letter-not-pad (c % 64),
+    decode-encode rest h.1.1.1)
+
+pub encode-returns-clause-round_trip {𝓁} : encode-returns-clause-round_trip-goal {𝓁}
+encode-returns-clause-round_trip known =
+  grind (encode-returns-clause-exact known, decode-encode known.args.data.now (each-bytes known.args.data.now known.ranges.data-items))
+
+-- Spec facts for "the decoder accepts only what the encoder writes".
+
+pub bool-cases : (b : Bool) → (b ≡ true) ⊎ (b ≡ false)
+bool-cases true = inl refl
+bool-cases false = inr refl
+
+pub is-empty-true : (r : List ℕ) → is_empty r ≡ true → r ≡ []
+is-empty-true [] _ = refl
+is-empty-true (_ ∷ _) h = absurd (cc (h))
+
+-- A byte that decodes to v is the letter of v, and v is below 64.
+pub letter-value : (c v : ℕ) → value c ≡ Some v → (v < 64) × (letter v ≡ c)
+letter-value c v h = (grind (h), grind (h))
+
+pub join-inv : (p q : Option (List ℕ)) (d : List ℕ) → join p q ≡ Some d
+  → (xs : List ℕ) × (ys : List ℕ) × (p ≡ Some xs) × (q ≡ Some ys) × (d ≡ xs ++ ys)
+join-inv (Some xs) (Some ys) d h = (xs, ys, refl, refl, grind (h))
+join-inv None _ d h = absurd (cc (h))
+join-inv (Some xs) None d h = absurd (cc (h))
+
+pub group-inv : (oa ob oc od : Option ℕ) (g : List ℕ) → group oa ob oc od ≡ Some g
+  → (a : ℕ) × (b : ℕ) × (c : ℕ) × (e : ℕ) × (oa ≡ Some a) × (ob ≡ Some b) × (oc ≡ Some c) × (od ≡ Some e)
+    × (g ≡ [ a * 4 + b / 16, b % 16 * 16 + c / 4, c % 4 * 64 + e ])
+group-inv (Some a) (Some b) (Some c) (Some e) g h = (a, b, c, e, refl, refl, refl, refl, grind (h))
+group-inv None _ _ _ g h = absurd (cc (h))
+group-inv (Some a) None _ _ g h = absurd (cc (h))
+group-inv (Some a) (Some b) None _ g h = absurd (cc (h))
+group-inv (Some a) (Some b) (Some c) None g h = absurd (cc (h))
+
+pub last-one-inv : (oa ob : Option ℕ) (g : List ℕ) → last_one oa ob ≡ Some g
+  → (a : ℕ) × (b : ℕ) × (oa ≡ Some a) × (ob ≡ Some b) × (b % 16 ≡ 0) × (g ≡ [ a * 4 + b / 16 ])
+last-one-inv (Some a) (Some b) g h =
+  elim (bool-cases (eqb (b % 16) 0))
+    [ inl e ↦ (a, b, refl, refl, grind (e), grind (h, e))
+    | inr e ↦ absurd (grind (h, e)) ]
+last-one-inv None _ g h = absurd (cc (h))
+last-one-inv (Some a) None g h = absurd (cc (h))
+
+pub last-two-inv : (oa ob oc : Option ℕ) (g : List ℕ) → last_two oa ob oc ≡ Some g
+  → (a : ℕ) × (b : ℕ) × (c : ℕ) × (oa ≡ Some a) × (ob ≡ Some b) × (oc ≡ Some c) × (c % 4 ≡ 0)
+    × (g ≡ [ a * 4 + b / 16, b % 16 * 16 + c / 4 ])
+last-two-inv (Some a) (Some b) (Some c) g h =
+  elim (bool-cases (eqb (c % 4) 0))
+    [ inl e ↦ (a, b, c, refl, refl, refl, grind (e), grind (h, e))
+    | inr e ↦ absurd (grind (h, e)) ]
+last-two-inv None _ _ g h = absurd (cc (h))
+last-two-inv (Some a) None _ g h = absurd (cc (h))
+last-two-inv (Some a) (Some b) None g h = absurd (cc (h))
+
+-- The arithmetic: the bytes of a group, split again into 6-bit pieces, give back the same numbers.
+pub encode-group : (w x y z a b c e : ℕ) (rd : List ℕ) → value w ≡ Some a → value x ≡ Some b → value y ≡ Some c
+  → value z ≡ Some e → encode_spec ([ a * 4 + b / 16, b % 16 * 16 + c / 4, c % 4 * 64 + e ] ++ rd) ≡ w ∷ x ∷ y ∷ z ∷ encode_spec rd
+encode-group w x y z a b c e rd hw hx hy hz =
+  let lw = letter-value w a hw in
+  let lx = letter-value x b hx in
+  let ly = letter-value y c hy in
+  let lz = letter-value z e hz in
+  let q1 : (a * 4 + b / 16) / 4 ≡ a = omega (lx.0) in
+  let q2 : (a * 4 + b / 16) % 4 * 16 + (b % 16 * 16 + c / 4) / 16 ≡ b = omega (lx.0, ly.0) in
+  let q3 : (b % 16 * 16 + c / 4) % 16 * 4 + (c % 4 * 64 + e) / 64 ≡ c = omega (ly.0, lz.0) in
+  let q4 : (c % 4 * 64 + e) % 64 ≡ e = omega (lz.0) in
+  grind (encode-three (a * 4 + b / 16) (b % 16 * 16 + c / 4) (c % 4 * 64 + e) rd, q1, q2, q3, q4, lw.1, lx.1, ly.1, lz.1)
+
+pub encode-last-one : (w x a b : ℕ) → value w ≡ Some a → value x ≡ Some b → b % 16 ≡ 0
+  → encode_spec [ a * 4 + b / 16 ] ≡ w ∷ x ∷ pad ∷ pad ∷ []
+encode-last-one w x a b hw hx z =
+  let lw = letter-value w a hw in
+  let lx = letter-value x b hx in
+  let q1 : (a * 4 + b / 16) / 4 ≡ a = omega (lx.0) in
+  let q2 : (a * 4 + b / 16) % 4 * 16 ≡ b = omega (lx.0, z) in
+  grind (encode-one (a * 4 + b / 16), q1, q2, lw.1, lx.1)
+
+pub encode-last-two : (w x y a b c : ℕ) → value w ≡ Some a → value x ≡ Some b → value y ≡ Some c → c % 4 ≡ 0
+  → encode_spec [ a * 4 + b / 16, b % 16 * 16 + c / 4 ] ≡ w ∷ x ∷ y ∷ pad ∷ []
+encode-last-two w x y a b c hw hx hy z =
+  let lw = letter-value w a hw in
+  let lx = letter-value x b hx in
+  let ly = letter-value y c hy in
+  let q1 : (a * 4 + b / 16) / 4 ≡ a = omega (lx.0) in
+  let q2 : (a * 4 + b / 16) % 4 * 16 + (b % 16 * 16 + c / 4) / 16 ≡ b = omega (lx.0, ly.0) in
+  let q3 : (b % 16 * 16 + c / 4) % 16 * 4 ≡ c = omega (ly.0, z) in
+  grind (encode-two (a * 4 + b / 16) (b % 16 * 16 + c / 4), q1, q2, q3, lw.1, lx.1, ly.1)
+
+-- Whatever the rule's decoder accepts, the rule's encoder writes back exactly.
+pub encode-decode : (t d : List ℕ) → decode_spec t ≡ Some d → encode_spec d ≡ t
+encode-decode [] d h = grind (h)
+encode-decode (a ∷ []) d h = absurd (cc (h))
+encode-decode (a ∷ b ∷ []) d h = absurd (cc (h))
+encode-decode (a ∷ b ∷ c ∷ []) d h = absurd (cc (h))
+encode-decode (w ∷ x ∷ y ∷ z ∷ rest) d h =
+  elim (bool-cases (is_empty rest && eqb z pad))
+    [ inl last ↦
+        let empty : rest ≡ [] = is-empty-true rest (grind (last)) in
+        let zp : z ≡ pad = grind (last) in
+        elim (bool-cases (eqb y pad))
+          [ inl yp ↦
+              let k = last-one-inv (value w) (value x) d (grind (h, last, yp)) in
+              grind (empty, zp, yp, k.5, encode-last-one w x k.0 k.1 k.2 k.3 k.4)
+          | inr yn ↦
+              let k = last-two-inv (value w) (value x) (value y) d (grind (h, last, yn)) in
+              grind (empty, zp, k.7, encode-last-two w x y k.0 k.1 k.2 k.3 k.4 k.5 k.6) ]
+    | inr plain ↦
+        let j = join-inv (group (value w) (value x) (value y) (value z)) (decode_spec rest) d
+          (grind (h, decode-plain w x y z rest plain)) in
+        let g = group-inv (value w) (value x) (value y) (value z) j.0 j.2 in
+        grind (j.4, g.8, encode-group w x y z g.0 g.1 g.2 g.3 j.1 g.4 g.5 g.6 g.7, encode-decode rest j.1 j.3) ]
+
+pub decode-returns-then-y-eq61-clause-canonical {𝓁} : decode-returns-then-y-eq61-clause-canonical-goal {𝓁}
+decode-returns-then-y-eq61-clause-canonical known = λ decoded h.
+  encode-decode known.args.text.now decoded (grind (decode-returns-then-y-eq61-clause-exact known, h))
+
+pub decode-returns-then-z-eq61-clause-canonical {𝓁} : decode-returns-then-z-eq61-clause-canonical-goal {𝓁}
+decode-returns-then-z-eq61-clause-canonical known = λ decoded h.
+  encode-decode known.args.text.now decoded (grind (decode-returns-then-z-eq61-clause-exact known, h))
+
+pub decode-returns-clause-canonical {𝓁} : decode-returns-clause-canonical-goal {𝓁}
+decode-returns-clause-canonical known = λ decoded h.
+  encode-decode known.args.text.now decoded (grind (decode-returns-clause-exact known, h))
