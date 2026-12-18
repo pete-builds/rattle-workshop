@@ -1,0 +1,12 @@
+from RattleGenerated.Prelude use ThisTarget
+mod invariants ⦃this_target : ThisTarget⦄ where
+
+from Rattle.weak.crate.given use blackout-given
+from RattleGenerated.Prelude use List, Some, length, ℕ, ◌+◌, ◌≡◌
+from native.List use get_elem?
+
+abbrev pub blackout {𝓁} : blackout-given {𝓁, _}
+blackout = record {
+  loop-_b = λ now. (length now.out + length now._b-iterator ≡ length now.text.now)
+    × ((i x : ℕ) → get_elem? now.out i ≡ Some x → x ≡ 35);
+}

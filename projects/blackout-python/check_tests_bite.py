@@ -28,25 +28,14 @@ def drop_label(label):
     return broken
 
 
-def drop_prefix(prefix):
-    def broken(text):
-        saved = blackout.PREFIXES
-        blackout.PREFIXES = tuple(x for x in saved if x != prefix)
-        try:
-            return real(text)
-        finally:
-            blackout.PREFIXES = saved
-    return broken
-
-
 BROKEN = {
     "hides nothing (the tool is never wired in)": lambda text: text,
-    "hides everything": lambda text: blackout.MASK * len(text),
-    "returns nothing": lambda text: "",
-    "drops the secret instead of masking it": lambda text: real(text).replace(blackout.MASK, ""),
+    "hides everything": lambda text: bytes([blackout.MASK]) * len(text),
+    "returns nothing": lambda text: b"",
+    "drops the secret instead of masking it": lambda text: real(text).replace(bytes([blackout.MASK]), b""),
     "ignores letter case": lambda text: real(text) if text == text.lower() else text,
-    **{f"forgets the label {label!r}": drop_label(label) for label in blackout.LABELS},
-    **{f"forgets the prefix {prefix!r}": drop_prefix(prefix) for prefix in blackout.PREFIXES},
+    "lets a secret run past a line break": lambda text: real(text.replace(b"\n", b"\x00")).replace(b"\x00", b"\n"),
+    **{f"forgets the label {label.decode()!r}": drop_label(label) for label in blackout.LABELS},
 }
 
 

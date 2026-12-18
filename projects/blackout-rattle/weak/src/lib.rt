@@ -1,0 +1,20 @@
+//! The weak-rule trap. This tool hides every byte, secrets and everything else, so it is
+//! useless. Its contract only promises half of the rule, and Rattle proves it anyway.
+
+#![targets("x86_64-linux")]
+
+ghost { from native.List use get_elem? };
+
+/// Same length, and each byte of the output is either the input's byte or `#`.
+/// That sounds like the rule, but it never says WHICH bytes must be kept.
+#[total]
+pub fn blackout(text: &[u8]) -> Vec<u8>
+    ensures same_length { length result ≡ length text.now }
+    ensures kept_or_masked { (i : ℕ) (x : ℕ) → get_elem? result i ≡ Some x → (get_elem? text.now i ≡ Some x) ⊎ (x ≡ 35) }
+{
+    let mut out = Vec::new();
+    for _b in text {
+        out.push(35);
+    }
+    out
+}

@@ -1,0 +1,23 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto, with_elements
+from Rattle.weak.crate.needs use blackout-loop-_b-preserved-goal
+from RattleGenerated.Prelude use List, Some, [], inl, inr, length, ℕ, ◌++◌, ◌+◌, ◌-◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌
+from native.List use get_elem?, lengths, elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use at_back, at_front
+from std.List use append-nil, append_assoc
+
+pub ruleset default_tactic = (auto, with_elements, lengths, append-nil, append_assoc)
+
+-- After one more `#`, the output is one longer and still all `#`.
+pub blackout-loop-_b-preserved {𝓁} : blackout-loop-_b-preserved-goal {𝓁}
+blackout-loop-_b-preserved known =
+  ( grind (auto, lengths, known.loop-_b.invariant.0, known.push.ensures.value, known.next.ensures.value, known.in-Some.is)
+  , λ i x found.
+      let cases : (i < length known.loop-_b.out) ⊎ (length known.loop-_b.out ≤ i) = omega in
+      elim cases
+        [ inl below ↦ grind (known.loop-_b.invariant.1 i x, at_front known.loop-_b.out [ 35 ] i below,
+            known.push.ensures.value, found)
+        | inr after ↦ grind (at_back known.loop-_b.out [ 35 ] i (i - length known.loop-_b.out) (omega only after),
+            known.push.ensures.value, found) ] )

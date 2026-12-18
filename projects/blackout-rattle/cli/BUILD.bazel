@@ -1,0 +1,11 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+# A small program around the proved function: reads text on standard input and
+# writes it with secrets blacked out. Only `blackout` itself carries the proof.
+rattle_binary(
+    name = "cli",
+    deps = [
+        "//:blackout",
+        "@rattle//library/std",
+    ],
+)

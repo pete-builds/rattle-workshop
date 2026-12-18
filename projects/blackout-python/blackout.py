@@ -1,40 +1,39 @@
 """Blackout: hides passwords and keys in text.
 
 The rule, in one line:
-    Every character of a secret becomes #, and every other character stays exactly as it was.
+    Every byte of a secret becomes #, and every other byte stays exactly as it was.
 
-What counts as a secret is deliberately narrow, so that the rule can be checked exactly:
+A secret is the value after a label, and nothing else:
 
-1. The value after a secret label. A label is one of LABELS, in any letter case, directly
-   followed by "=" or ":", and not glued to a letter, digit or underscore in front.
-   Spaces and tabs after the "=" or ":" are skipped. The value is the next run of
-   characters up to a space, tab, newline or the end of the text.
-2. A key with a known prefix (one of PREFIXES, exact case), not glued to a letter, digit
-   or underscore in front. The whole key, prefix included, up to a space, tab, newline
-   or the end of the text.
+- A label is one of LABELS, in any letter case, directly followed by "=" or ":",
+  and not glued to a letter, digit or underscore in front.
+- Spaces and tabs after the "=" or ":" are skipped.
+- The value is the next run of bytes up to a space, tab, line feed, carriage return
+  or the end of the text.
 
+This is the same rule the Rattle version proves. It works on bytes, as the Rattle
+version does, so a letter like "é" (two bytes) inside a secret becomes "##".
 Anything else is left alone, even if a person would call it secret. See README.md.
 """
 
 import sys
 
-MASK = "#"
-LABELS = ("password", "passwd", "pwd", "secret", "token", "api_key", "apikey")
-PREFIXES = ("sk-", "ghp_", "xoxb-", "AKIA")
-SEPARATORS = "=:"
-BLANKS = " \t"
-ENDS = " \t\r\n"
+MASK = ord("#")
+LABELS = (b"password", b"passwd", b"pwd", b"secret", b"token", b"api_key", b"apikey")
+SEPARATORS = b"=:"
+BLANKS = b" \t"
+ENDS = b" \t\r\n"
 
 
-def _is_word_char(ch):
-    return ch.isascii() and (ch.isalnum() or ch == "_")
+def _is_word_byte(b):
+    return (48 <= b <= 57) or (65 <= b <= 90) or (97 <= b <= 122) or b == ord("_")
 
 
 def _secret_after_label(text, i):
     """If a label starts at i, return the (start, end) of its value. Otherwise None."""
     for label in LABELS:
         end_of_label = i + len(label)
-        if text[i:end_of_label].lower() == label and text[end_of_label:end_of_label + 1] in tuple(SEPARATORS):
+        if end_of_label < len(text) and text[i:end_of_label].lower() == label and text[end_of_label] in SEPARATORS:
             start = end_of_label + 1
             while start < len(text) and text[start] in BLANKS:
                 start += 1
@@ -45,23 +44,13 @@ def _secret_after_label(text, i):
     return None
 
 
-def _key_with_prefix(text, i):
-    """If a known key starts at i, return its (start, end). Otherwise None."""
-    for prefix in PREFIXES:
-        if text.startswith(prefix, i):
-            end = i
-            while end < len(text) and text[end] not in ENDS:
-                end += 1
-            return i, end
-    return None
-
-
 def blackout(text):
-    out = list(text)
+    """Takes bytes and returns bytes of the same length."""
+    out = bytearray(text)
     i = 0
     while i < len(text):
-        if i == 0 or not _is_word_char(text[i - 1]):
-            found = _secret_after_label(text, i) or _key_with_prefix(text, i)
+        if i == 0 or not _is_word_byte(text[i - 1]):
+            found = _secret_after_label(text, i)
             if found:
                 start, end = found
                 for k in range(start, end):
@@ -69,8 +58,8 @@ def blackout(text):
                 i = max(end, i + 1)
                 continue
         i += 1
-    return "".join(out)
+    return bytes(out)
 
 
 if __name__ == "__main__":
-    sys.stdout.write(blackout(sys.stdin.read()))
+    sys.stdout.buffer.write(blackout(sys.stdin.buffer.read()))
