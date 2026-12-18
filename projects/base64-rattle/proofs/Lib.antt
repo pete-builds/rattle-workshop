@@ -1,0 +1,102 @@
+from RattleGenerated.Prelude use ThisTarget
+mod proofs ⦃this_target : ThisTarget⦄ where
+
+from Rattle.core.specs.Lemmas.Auto use auto
+from Rattle.base64.crate.needs use encode-groups-preserved-goal, encode-returns-clause-exact-goal,
+    encode-returns-clause-letters_only-goal, encode-returns-clause-length-goal
+from Rattle.base64.specs use encode as encode_spec, is_letter, letter, letters_and_padding, pad
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, drop, eqb, false, inl, inr, length, true, ℕ, ◌%◌, ◌&&◌, ◌*◌,
+    ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌∷◌, ◌≡◌, ◌≢◌, ◌≤◌, ◌⊎◌, refl
+from native.List use drop-length, drop_of_length-le, length-drop, lengths, elements
+from Rattle.core.specs.Lemmas.Unsafe.Elements use drop_next
+from std.List use append-nil, append_assoc
+
+pub ruleset default_tactic = (auto, append-nil, append_assoc, lengths)
+
+-- One group of three bytes, read off the front of the rest of the text.
+pub encode-three : (a b c : ℕ) (rest : List ℕ) → encode_spec (a ∷ b ∷ c ∷ rest)
+  ≡ [ letter (a / 4), letter (a % 4 * 16 + b / 16), letter (b % 16 * 4 + c / 64), letter (c % 64) ] ++ encode_spec rest
+encode-three a b c rest = refl
+
+pub encode-one : (a : ℕ) → encode_spec (a ∷ []) ≡ [ letter (a / 4), letter (a % 4 * 16), pad, pad ]
+encode-one a = refl
+
+pub encode-two : (a b : ℕ) → encode_spec (a ∷ b ∷ [])
+  ≡ [ letter (a / 4), letter (a % 4 * 16 + b / 16), letter (b % 16 * 4), pad ]
+encode-two a b = refl
+
+pub encode-groups-preserved {𝓁} : encode-groups-preserved-goal {𝓁}
+encode-groups-preserved known =
+  let d = known.args.data.now in
+  let i = known.groups.i in
+  let front : drop i d ≡ known.element-data.value ∷ known.element-data-2.value ∷ known.element-data-3.value ∷ drop (i + 3) d =
+    grind (drop_next d i known.element-data.is, drop_next d (i + 1) known.element-data-2.is,
+      drop_next d (i + 2) known.element-data-3.is) in
+  ( omega (known.groups-test.is, known.len.ensures.value, known.i.is, known.groups.invariant.0)
+  , grind (known.groups.invariant.1, front,
+      encode-three known.element-data.value known.element-data-2.value known.element-data-3.value (drop (i + 3) d),
+      known.push.ensures.value, known.push-2.ensures.value, known.push-3.ensures.value, known.push-4.ensures.value,
+      known.letter.ensures.value, known.letter-2.ensures.value, known.letter-3.ensures.value, known.letter-4.ensures.value,
+      known.i.is, append_assoc) )
+
+pub encode-returns-clause-exact {𝓁} : encode-returns-clause-exact-goal {𝓁}
+encode-returns-clause-exact known =
+  let d = known.args.data.now in
+  let i = known.groups.i in
+  let n : length d ≡ known.len-2.result = grind (known.len-2.ensures.value) in
+  elim known.if-left-eq1.branch
+    [ inl way ↦
+        let front : drop i d ≡ way.element-data.value ∷ [] =
+          grind (drop_next d i way.element-data.is, drop_of_length-le d {i = i + 1} (omega (n, way.if-left-eq1.is, known.left.is))) in
+        grind (known.groups.invariant.1, front, encode-one way.element-data.value, way.out-is,
+          way.push-then-left-eq1.ensures.value, way.push-then-left-eq1-2.ensures.value,
+          way.push-then-left-eq1-3.ensures.value, way.push-then-left-eq1-4.ensures.value,
+          way.letter-then-left-eq1.ensures.value, way.letter-then-left-eq1-2.ensures.value, append_assoc)
+    | inr way ↦
+        elim way.if-left-eq2.branch
+          [ inl two ↦
+              let front : drop i d ≡ two.element-data.value ∷ two.element-data-2.value ∷ [] =
+                grind (drop_next d i two.element-data.is, drop_next d (i + 1) two.element-data-2.is,
+                  drop_of_length-le d {i = i + 2} (omega (n, two.if-left-eq2.is, known.left.is))) in
+              grind (known.groups.invariant.1, front, encode-two two.element-data.value two.element-data-2.value,
+                way.out-is, two.out-is,
+                two.push-then-left-eq2.ensures.value, two.push-then-left-eq2-2.ensures.value,
+                two.push-then-left-eq2-3.ensures.value, two.push-then-left-eq2-4.ensures.value,
+                two.letter-then-left-eq2.ensures.value, two.letter-then-left-eq2-2.ensures.value,
+                two.letter-then-left-eq2-3.ensures.value, append_assoc)
+          | inr none ↦
+              let empty : drop i d ≡ [] =
+                drop_of_length-le d {i = i} (omega (n, known.groups-test.is, known.left.is, way.if-left-eq1.is, none.if-left-eq2.is,
+                  known.len.ensures.value)) in
+              grind (known.groups.invariant.1, empty, way.out-is, none.out-is, append-nil) ] ]
+
+-- The letter of any number is one of the 64 letters.
+pub letter-is : (x : ℕ) → is_letter (letter x)
+letter-is x =
+  let cases : (x < 63) ⊎ (63 ≤ x) = omega in
+  elim cases [ inl small ↦ (x, omega, refl) | inr big ↦ (63, omega, grind) ]
+
+pub encode-letters : (xs : List ℕ) → letters_and_padding (encode_spec xs)
+encode-letters [] = tt
+encode-letters (a ∷ []) = (inl (letter-is (a / 4)), (inl (letter-is (a % 4 * 16)), (inr refl, (inr refl, tt))))
+encode-letters (a ∷ b ∷ []) =
+  (inl (letter-is (a / 4)), (inl (letter-is (a % 4 * 16 + b / 16)), (inl (letter-is (b % 16 * 4)), (inr refl, tt))))
+encode-letters (a ∷ b ∷ c ∷ rest) =
+  (inl (letter-is (a / 4)), (inl (letter-is (a % 4 * 16 + b / 16)), (inl (letter-is (b % 16 * 4 + c / 64)),
+    (inl (letter-is (c % 64)), encode-letters rest))))
+
+pub encode-length : (xs : List ℕ) → length (encode_spec xs) ≡ 4 * ((length xs + 2) / 3)
+encode-length [] = refl
+encode-length (a ∷ []) = refl
+encode-length (a ∷ b ∷ []) = refl
+encode-length (a ∷ b ∷ c ∷ rest) = grind (lengths, encode-three a b c rest, encode-length rest)
+
+pub encode-returns-clause-letters_only {𝓁} : encode-returns-clause-letters_only-goal {𝓁}
+encode-returns-clause-letters_only known =
+  rw (encode-returns-clause-exact known) (encode-letters known.args.data.now)
+
+pub encode-returns-clause-length {𝓁} : encode-returns-clause-length-goal {𝓁}
+encode-returns-clause-length known =
+  grind (encode-returns-clause-exact known, encode-length known.args.data.now)

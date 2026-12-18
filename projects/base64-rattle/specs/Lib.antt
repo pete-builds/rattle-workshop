@@ -1,0 +1,80 @@
+-- The rule, written so a machine can check it. RULE.md explains each part in plain English.
+-- Text is a list of bytes. A byte is written b'A' for the letter A.
+
+from Prim.Native.Nat use suc, zero
+from RattleGenerated.Prelude use
+    Bool, List, None, Option, Some, [], cond, eqb, false, leb, length, ltb, not, true, ℕ, ◌%◌, ◌&&◌, ◌*◌,
+    ◌++◌, ◌+◌, ◌-◌, ◌/◌, ◌<◌, ◌||◌, ◌∷◌, ◌≡◌, ◌≤◌, ◌⊎◌, ⊤
+
+-- The 64 letters, in order: A to Z are 0 to 25, a to z are 26 to 51, 0 to 9 are 52 to 61, + is 62, / is 63.
+abbrev pub letter : ℕ → ℕ
+letter v =
+  cond (ltb v 26) (b'A' + v)
+    (cond (ltb v 52) (b'a' + (v - 26))
+      (cond (ltb v 62) (b'0' + (v - 52))
+        (cond (eqb v 62) b'+' b'/')))
+
+-- A byte is one of the 64 letters if it is the letter of some number below 64.
+abbrev pub is_letter : ℕ → Type 0
+is_letter c = (v : ℕ) × (v < 64) × (letter v ≡ c)
+
+-- The padding byte.
+abbrev pub pad : ℕ
+pad = b'='
+
+-- The number a letter stands for, or None for a byte that is not one of the 64 letters.
+abbrev pub value : ℕ → Option ℕ
+value c =
+  cond (leb b'A' c && leb c b'Z') (Some (c - b'A'))
+    (cond (leb b'a' c && leb c b'z') (Some (c - b'a' + 26))
+      (cond (leb b'0' c && leb c b'9') (Some (c - b'0' + 52))
+        (cond (eqb c b'+') (Some 62)
+          (cond (eqb c b'/') (Some 63) None))))
+
+-- Encoding: every 3 bytes (24 bits) become 4 letters of 6 bits each.
+-- A last group of 1 or 2 bytes is filled out with zero bits and ends in "==" or "=".
+abbrev pub encode : List ℕ → List ℕ
+encode [] = []
+encode (a ∷ []) = [ letter (a / 4), letter (a % 4 * 16), pad, pad ]
+encode (a ∷ b ∷ []) = [ letter (a / 4), letter (a % 4 * 16 + b / 16), letter (b % 16 * 4), pad ]
+encode (a ∷ b ∷ c ∷ rest) =
+  [ letter (a / 4), letter (a % 4 * 16 + b / 16), letter (b % 16 * 4 + c / 64), letter (c % 64) ] ++ encode rest
+
+-- Every byte of a text is one of the 64 letters or the padding byte.
+abbrev pub letters_and_padding : List ℕ → Type 0
+letters_and_padding [] = ⊤
+letters_and_padding (c ∷ rest) = (is_letter c ⊎ (c ≡ pad)) × letters_and_padding rest
+
+-- Decoding, one group of 4 at a time. Each returns None if a letter is not one of the 64.
+-- Four letters give 3 bytes.
+abbrev pub group : Option ℕ → Option ℕ → Option ℕ → Option ℕ → Option (List ℕ)
+group (Some a) (Some b) (Some c) (Some d) = Some [ a * 4 + b / 16, b % 16 * 16 + c / 4, c % 4 * 64 + d ]
+group _ _ _ _ = None
+
+-- Two letters and "==" give 1 byte. The bits that fill out the last letter must be zero.
+abbrev pub last_one : Option ℕ → Option ℕ → Option (List ℕ)
+last_one (Some a) (Some b) = cond (eqb (b % 16) 0) (Some [ a * 4 + b / 16 ]) None
+last_one _ _ = None
+
+-- Three letters and "=" give 2 bytes. The bits that fill out the last letter must be zero.
+abbrev pub last_two : Option ℕ → Option ℕ → Option ℕ → Option (List ℕ)
+last_two (Some a) (Some b) (Some c) = cond (eqb (c % 4) 0) (Some [ a * 4 + b / 16, b % 16 * 16 + c / 4 ]) None
+last_two _ _ _ = None
+
+-- Both parts decoded: join them. Either failed: the whole text fails.
+abbrev pub join : Option (List ℕ) → Option (List ℕ) → Option (List ℕ)
+join (Some xs) (Some ys) = Some (xs ++ ys)
+join _ _ = None
+
+abbrev pub is_empty : List ℕ → Bool
+is_empty [] = true
+is_empty (_ ∷ _) = false
+
+-- The text must be whole groups of 4. Padding may only end the last group.
+abbrev pub decode : List ℕ → Option (List ℕ)
+decode [] = Some []
+decode (w ∷ x ∷ y ∷ z ∷ rest) =
+  cond (is_empty rest && eqb z pad)
+    (cond (eqb y pad) (last_one (value w) (value x)) (last_two (value w) (value x) (value y)))
+    (join (group (value w) (value x) (value y) (value z)) (decode rest))
+decode _ = None

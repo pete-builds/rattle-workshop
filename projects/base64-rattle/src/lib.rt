@@ -1,0 +1,57 @@
+//! Base64, the Rattle version.
+
+#![targets("x86_64-linux")]
+
+#[total]
+fn letter(v: u8) -> u8
+    ensures { result ≡ specs.letter v }
+{
+    if v < 26 {
+        b'A' + v
+    } else if v < 52 {
+        b'a' + (v - 26)
+    } else if v < 62 {
+        b'0' + (v - 52)
+    } else if v == 62 {
+        b'+'
+    } else {
+        b'/'
+    }
+}
+
+/// Every 3 bytes become 4 letters. A last group of 1 or 2 bytes ends in "==" or "=".
+#[total]
+pub fn encode(data: &[u8]) -> Vec<u8>
+    ensures exact { result ≡ specs.encode data.now }
+    ensures letters_only { specs.letters_and_padding result }
+    ensures length { length result ≡ 4 * ((length data.now + 2) / 3) }
+{
+    let mut out = Vec::new();
+    let mut i = 0;
+    'groups: while data.len() - i >= 3 {
+        let a = data[i];
+        let b = data[i + 1];
+        let c = data[i + 2];
+        out.push(letter(a / 4));
+        out.push(letter(a % 4 * 16 + b / 16));
+        out.push(letter(b % 16 * 4 + c / 64));
+        out.push(letter(c % 64));
+        i += 3;
+    }
+    let left = data.len() - i;
+    if left == 1 {
+        let a = data[i];
+        out.push(letter(a / 4));
+        out.push(letter(a % 4 * 16));
+        out.push(b'=');
+        out.push(b'=');
+    } else if left == 2 {
+        let a = data[i];
+        let b = data[i + 1];
+        out.push(letter(a / 4));
+        out.push(letter(a % 4 * 16 + b / 16));
+        out.push(letter(b % 16 * 4));
+        out.push(b'=');
+    }
+    out
+}
