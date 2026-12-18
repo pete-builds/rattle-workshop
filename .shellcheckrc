@@ -1,0 +1,3 @@
+# Let shellcheck follow "source config.sh" in the scripts here.
+external-sources=true
+source-path=SCRIPTDIR
