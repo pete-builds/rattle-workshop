@@ -63,6 +63,7 @@ Measured on a 24-thread desktop with the default settings (12 GB cap, 2 jobs, 6 
 - Stage 1 (AnTT builds a first, slow compiler): 2 hours 21 minutes, peaking near 4 GB. It translates the compiler in 2,679 batches, surveys what the program needs in rounds until a round finds nothing new, then generates code. Near its end it prints that 11 functions aren't compiled. Rattle's README calls that note harmless.
 - Stage 2 (the first compiler builds the whole compiler, 209 parts in order): 23 minutes. The log names each part as it starts, which is the best progress counter.
 - Memory peak through Stage 2: 11.2 GB of the 12 GB cap, read from the container's `memory.peak`. That is the closest the build came to being killed so far, and the reason not to lower the cap below 12 GB with 6 CPUs.
-- Stage 3 (a dev build of the compiler, which the Stage 2 compiler builds): started 2 hours 54 minutes after the build began.
+- Stage 3 (a dev build of the compiler, which the Stage 2 compiler builds): 4.5 minutes. The compiler that Stage 2 made is fast.
+- Stage 4 (the same at full optimization, O3): started 2 hours 58 minutes after the build began. It prints many lines starting `note:` about calls the optimizer leaves alone. They are information, not errors.
 
 Later stages: to be filled in as they finish.
