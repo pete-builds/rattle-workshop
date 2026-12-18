@@ -1,0 +1,55 @@
+# Notes
+
+Every problem met while setting up this workshop, and how it was fixed. Newest at the bottom.
+
+## 1. The container sees the host's memory, not its cap
+
+Rattle's build picks how many jobs to run in stage 1 from `/proc/meminfo`, at about 4.3 GB per job. Inside a container, `/proc/meminfo` shows the whole computer's memory and ignores the container's cap. Checked here: with a 12 GB cap, the container still reported 16 GB in `/proc/meminfo`.
+
+So the build would plan for more jobs than the cap allows, and the kernel would kill jobs part way through.
+
+**Fix:** always set `JOBS` yourself: the cap in GB divided by 4.3, rounded down. The scripts pass `RATTLE_JOBS` from `config.sh`, and the build refuses to start without it.
+
+## 2. JOBS only limits stage 1
+
+Reading `rattle/bootstrap/steps.sh` showed that `JOBS` is used only in stage 1. Stages 3, 4 and 5 run one optimizer job per CPU, counted with `nproc`. In a container `nproc` also reports every CPU on the computer (24 on the machine this was set up on). With a 12 GB cap, 24 parallel jobs would have half a gigabyte each.
+
+**Fix:** the build runs under `taskset`, which limits the CPUs that `nproc` reports. `RATTLE_CPUS` (default 6) sets how many. Docker's own `--cpuset-cpus` would do the same, but rootless Podman often cannot use it, and `taskset` works on both.
+
+Stage 2 starts a compile for each part of the compiler as soon as the parts below it are ready, and that is not limited by either setting. If the build is killed with exit code 137 (out of memory), raise `RATTLE_MEMORY` or lower `RATTLE_CPUS` and start it again.
+
+## 3. A 16 GB computer cannot give the build 14 GB
+
+The first plan was a 14 GB cap with 3 jobs. On a computer with 16 GB in total, and a desktop and browsers already using about half of it, a 14 GB build would run the whole computer out of memory before the container reached its own cap. The kernel would then kill whatever it chose, which might be the desktop.
+
+**Fix:** the default cap is 12 GB with 2 jobs and 6 CPUs. Closing browsers while the build runs leaves it more room. On a 32 GB computer, use something like `RATTLE_MEMORY=28g RATTLE_JOBS=6 RATTLE_CPUS=12`.
+
+## 4. "docker" may really be rootless Podman
+
+On some Linux systems the `docker` command is Podman running without root. Rootless Podman maps your user to root inside the container, and the container's own users to unrelated IDs on the host. Files the container user wrote in `projects/` would then belong to a stranger on the host.
+
+**Fix:** `config.sh` asks the engine whether it is rootless Podman and, if so, adds `--userns=keep-id`, which maps your user to the same ID inside the container. The image's user is built with your IDs (`build-image.sh` passes them in).
+
+## 5. Ubuntu's image already has a user with ID 1000
+
+The `ubuntu:24.04` image ships a user named `ubuntu` with ID 1000, the same as most people's own user.
+
+**Fix:** the Dockerfile deletes it before creating the workshop user. If your group ID already exists in the image (for example 100, `users`), it is reused.
+
+## 6. The apt snapshot pin failed without a warning
+
+The Dockerfile pins Ubuntu packages to a dated snapshot of the archive. The first build looked fine but had quietly ignored the snapshot: the server needs HTTPS, the base image has no CA certificates, so apt skipped it and installed today's packages from the live archive.
+
+**Fix:** install `ca-certificates` first, then switch to the snapshot, and tell apt to treat any failed download as an error. The build log now shows packages coming from `snapshot.ubuntu.com`.
+
+## 7. Volumes hide later changes to the image
+
+Docker fills an empty named volume from the image the first time it is mounted. After that, the volume wins. So a change to the image's home folder or `/toolchain` does not reach volumes that already exist.
+
+**What it means:** to pick up a new Claude Code or rustup from a rebuilt image, either update inside the workshop or remove the volume (and repeat the steps). The in-container scripts in `in-container/` are not affected: they live in `/usr/local/bin`, outside the volumes, so a rebuild updates them.
+
+## 8. rustup checks for its own updates
+
+When the build installed Rust, rustup checked whether a newer rustup existed. It found none this time, but it could update itself later and drift from the pinned version.
+
+**Fix:** `setup.sh` now turns that off with `rustup set auto-self-update disable`. This was added after the first build had started, so it takes effect after the image is rebuilt and `setup.sh` runs again.

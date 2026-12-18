@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# Runs inside the container. Prints the build's result and the last lines of its log.
+cd /toolchain || exit 1
+echo "Result: $(cat logs/bootstrap.status 2>/dev/null || echo "not started")"
+if [ -x src/rattle/rattle/build/rattle ]; then
+  echo "Compiler: built, at src/rattle/rattle/build/rattle in the rattle-toolchain volume"
+else
+  echo "Compiler: not built yet"
+fi
+echo "Stages reached: $(grep -E '^Stage [0-9]' logs/bootstrap.log 2>/dev/null | xargs)"
+echo "--- Last lines of the log ---"
+tail -n "${1:-15}" logs/bootstrap.log 2>/dev/null || echo "(no log yet)"

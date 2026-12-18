@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Runs inside the container. Builds the Rattle compiler with Rattle's own bootstrap.sh,
+# logging to /toolchain/logs/bootstrap.log and to the container's output.
+set -uo pipefail
+
+src=/toolchain/src/rattle
+logs=/toolchain/logs
+: "${JOBS:?Set JOBS explicitly: the memory cap in GB divided by 4.3, rounded down}"
+export JOBS
+cpus=${RATTLE_CPUS:-$(nproc)}
+[ "$cpus" -le "$(nproc)" ] || cpus=$(nproc)
+
+mkdir -p "$logs"
+[ ! -f "$logs/bootstrap.log" ] || mv "$logs/bootstrap.log" "$logs/bootstrap.previous.log"
+echo RUNNING > "$logs/bootstrap.status"
+
+build() {
+  set -euo pipefail
+  echo "=== Started $(date -u '+%F %T') UTC. JOBS=$JOBS, CPUs=$cpus, Rattle commit $(git -C "$src" rev-parse HEAD)"
+  # The Rust toolchain named in antt/rust-toolchain, plus the musl target the build links against.
+  cd "$src/antt"
+  rustup toolchain install
+  rustup target add x86_64-unknown-linux-musl
+  cd "$src/rattle"
+  # bootstrap.sh starts one job per CPU in its later stages. taskset limits the CPUs it sees.
+  taskset -c "0-$((cpus - 1))" ./bootstrap.sh
+}
+
+build 2>&1 | tee "$logs/bootstrap.log"
+code=${PIPESTATUS[0]}
+
+if [ "$code" -eq 0 ]; then
+  echo SUCCESS > "$logs/bootstrap.status"
+else
+  echo "FAILED (exit $code)" > "$logs/bootstrap.status"
+fi
+echo "=== Finished $(date -u '+%F %T') UTC. Exit $code." | tee -a "$logs/bootstrap.log"
+exit "$code"

@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Runs inside the container. Clones Rattle at the pinned commit into the toolchain volume,
+# and installs its two Agent Skills for Claude Code.
+set -euo pipefail
+
+src=/toolchain/src/rattle
+: "${RATTLE_REPO:?}" "${RATTLE_COMMIT:?}"
+
+if [ ! -d "$src/.git" ]; then
+  mkdir -p "$(dirname "$src")"
+  git clone --depth 1 "$RATTLE_REPO" "$src"
+fi
+if [ "$(git -C "$src" rev-parse HEAD)" != "$RATTLE_COMMIT" ]; then
+  git -C "$src" fetch --depth 1 origin "$RATTLE_COMMIT"
+  git -C "$src" checkout --detach "$RATTLE_COMMIT"
+fi
+echo "Rattle commit: $(git -C "$src" rev-parse HEAD)"
+
+# Keep rustup at the version the image pinned.
+rustup set auto-self-update disable
+
+mkdir -p ~/.claude/skills
+rm -rf ~/.claude/skills/rattle ~/.claude/skills/antt
+cp -r "$src/skills/rattle" "$src/skills/antt" ~/.claude/skills/
+echo "Skills installed in ~/.claude/skills:"
+ls ~/.claude/skills

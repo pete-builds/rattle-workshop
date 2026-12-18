@@ -1,0 +1,33 @@
+# Build output and caches. They live in Docker volumes, but keep any stray copies out.
+build/
+bazel-*
+target/
+*.o
+*.a
+*.so
+.cache/
+logs/
+*.log
+
+# Credentials and anything shaped like them. Narrow on purpose: the demo project is
+# itself about secrets, so a broad "*secret*" pattern would hide real work.
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials.json
+.credentials.json
+*.token
+.netrc
+.claude/
+.config/
+
+# Editor and OS clutter.
+.DS_Store
+*.swp
+*~

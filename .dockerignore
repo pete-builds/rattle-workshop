@@ -1,0 +1,3 @@
+# Only the in-container scripts go into the image.
+*
+!in-container/
