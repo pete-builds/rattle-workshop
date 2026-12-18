@@ -39,7 +39,7 @@ Run these from this folder.
 
 1. `./build-image.sh` builds the image, a few minutes.
 2. `./setup.sh` clones Rattle at the pinned commit and installs its two Agent Skills (`rattle` and `antt`) for Claude Code.
-3. `./start-build.sh` starts the compiler build in the background. It takes many hours: Rattle's authors quote four to six hours on 12 cores with 32 GB, and a smaller cap is slower. The log can be quiet for an hour at a time. That is normal.
+3. `./start-build.sh` starts the compiler build in the background. With the default settings it took 3 hours 2 minutes on a 24-thread desktop, almost all of it in Stage 1. NOTES.md has the time of each stage. The log can be quiet for a long time. That is normal.
 4. `./status.sh` shows progress at any time. The build is done when it says `Result: SUCCESS` and `Compiler: built`. The log then includes `Stages 4 and 5 are equal`.
 5. `./workshop.sh` opens a shell in the workshop once the build is done. Type `claude` there and run `/login` the first time. That login is separate from any Claude login on your computer and is kept in the `rattle-home` volume.
 

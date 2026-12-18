@@ -62,8 +62,12 @@ Measured on a 24-thread desktop with the default settings (12 GB cap, 2 jobs, 6 
 - Stage 0 (Cargo builds AnTT): 9 minutes, peaking near 5 GB.
 - Stage 1 (AnTT builds a first, slow compiler): 2 hours 21 minutes, peaking near 4 GB. It translates the compiler in 2,679 batches, surveys what the program needs in rounds until a round finds nothing new, then generates code. Near its end it prints that 11 functions aren't compiled. Rattle's README calls that note harmless.
 - Stage 2 (the first compiler builds the whole compiler, 209 parts in order): 23 minutes. The log names each part as it starts, which is the best progress counter.
-- Memory peak through Stage 2: 11.2 GB of the 12 GB cap, read from the container's `memory.peak`. That is the closest the build came to being killed so far, and the reason not to lower the cap below 12 GB with 6 CPUs.
+- Memory peak: 11.2 GB of the 12 GB cap, read from the container's `memory.peak` during Stage 2 and again at the end of Stage 3 (unchanged). It was not read during Stages 4 and 5, which were over in minutes. That peak is the reason not to lower the cap below 12 GB with 6 CPUs.
 - Stage 3 (a dev build of the compiler, which the Stage 2 compiler builds): 4.5 minutes. The compiler that Stage 2 made is fast.
-- Stage 4 (the same at full optimization, O3): started 2 hours 58 minutes after the build began. It prints many lines starting `note:` about calls the optimizer leaves alone. They are information, not errors.
+- Stage 4 (the same at full optimization, O3): 2.5 minutes. It prints many lines starting `note:` about calls the optimizer leaves alone. They are information, not errors.
+- Stage 5 (Stage 4 again, built by Stage 4's compiler): 1.5 minutes, then the check that Stages 4 and 5 are equal, byte for byte. They were.
+- **Total: 3 hours 2 minutes.** Nearly all of it is Stage 1. Once the first fast compiler exists (end of Stage 2), each later stage takes minutes.
 
-Later stages: to be filled in as they finish.
+The compiler built from the pinned commit had this SHA-256: `f33002fbf311d44a0c1d4df229dbcbed5bdb06e401a992fb12f615fdc35747e0`. If your build prints a different one, the build was not identical to this one.
+
+An early guess of 10 to 16 hours, scaled from Rattle's quoted 4 to 6 hours on a bigger machine, was far too pessimistic. Stage 1 runs JOBS jobs at a time, and with JOBS=2 it used about two CPUs throughout. The later stages are fast.
