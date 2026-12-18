@@ -33,23 +33,23 @@ What each column means:
 - **Edit to the program:** change the usage line of the program's main file to a text no build has seen, then build. The new binary must print the new line, or the run does not count.
 - **Edit to the proved library:** add a one-line function to `src/lib.rt`, then build. The binary must still encode `foobar` correctly. With proofs, this re-checks the library's proofs.
 
-Rattle with proofs builds a debug binary here (the copy drops `o3 = True`), since the README's aim is about debug builds. Rattle without proofs uses `rattle build --unproved` for the first build, and a running `rattle build --unproved --incremental` session for edits: the time is from asking it to rebuild to its `ok`. Go uses `go build`, which always optimizes.
+Rattle with proofs builds a debug binary here (quick to make, not optimized; the copy drops `o3 = True`, Rattle's switch for an optimized build), since the README's aim is about debug builds. Rattle without proofs uses `rattle build --unproved` for the first build, and a running `rattle build --unproved --incremental` session for edits. That session stays open and redoes only what an edit changed. It rebuilds when it reads a line on its input (it does not watch files; `--watch` is the mode that does), and the time is from sending that line to its `ok`. Before each request, `compile.py` checks that the binary has not changed since the edit, so no rebuild happened early, and after it, that the new binary works. Go uses `go build`, which always optimizes.
 
 | Measured, median of 5 | First build | Edit to the program, then build | Edit to the proved library, then build |
 |---|---|---|---|
-| Rattle with proofs (bazel build) | 139.33 s | 2.18 s | 3.34 s |
-| Rattle without proofs (rattle build --unproved) | 32.5 ms | 1.1 ms | 0.7 ms |
-| Go (go build) | 1.64 s | 193.2 ms | (not applicable) |
+| Rattle with proofs (bazel build) | 139.39 s | 2.13 s | 3.40 s |
+| Rattle without proofs (rattle build --unproved) | 33.1 ms | 3.7 ms | 2.6 ms |
+| Go (go build) | 1.70 s | 197.9 ms | (not applicable) |
 
 What this says, and what it doesn't:
 
-- **Rattle's incremental claim holds here.** Without proofs, an edit becomes a working binary in about a millisecond, far under the README's 100 ms.
-- **Proofs cost seconds per edit, not milliseconds.** With proofs, an edit to the program takes about 2 seconds, and an edit to the proved code about 3 seconds. The first build takes over 2 minutes. Most of that is building and checking Rattle's standard library, by inference rather than a separate measurement: once the library is built, a whole build of this crate takes a few seconds. It happens once per folder, not per edit.
+- **Rattle's incremental claim holds here.** Without proofs, an edit becomes a working binary in a few milliseconds, far under the README's 100 ms. An earlier run of `compile.py`, before the check for early rebuilds was added, measured 1.1 ms and 0.7 ms. The check waits half a second before each request, which may let the machine slow down while idle; that cause is a guess, not measured. The numbers above are from the run with the check.
+- **Proofs cost seconds per edit, not milliseconds.** With proofs, an edit to the program takes about 2.1 seconds, and an edit to the proved code about 3.4 seconds. The first build takes over 2 minutes. Most of that is building and checking Rattle's standard library, by inference rather than a separate measurement: once the library is built, a whole build of this demo's own code takes a few seconds. It happens once per folder, not per edit.
 - **Go is not a like-for-like comparison.** `go build` starts a fresh process each time and always optimizes. Rattle's incremental session stays running and patches the binary. Rattle's unproved first build also starts with its standard library already built, while Go's first build compiles the parts of its library it needs. So "Rattle without proofs rebuilds faster than Go" is true of these measurements, but it compares a resident incremental compiler with a one-shot one.
 
 ## Run speed: encoding and decoding big files
 
-Each tool is run as a program that reads a file on standard input and writes standard output to a file. Before anything was timed, `run.py` checked that all four tools give identical output, byte for byte, both ways, at both sizes. The input is random bytes from a fixed seed.
+Each tool is run as a program that reads a file on its standard input (the stream a program reads from) and writes its standard output (the stream it writes to) to a file. Before anything was timed, `run.py` checked that all four tools give identical output, byte for byte, both ways, at both sizes. The input is random bytes from a fixed seed.
 
 
 **10 MiB of random bytes** (measured, median of 5; speed is MiB of original data per second)

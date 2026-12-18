@@ -10,7 +10,8 @@ The rule (standard Base64, RFC 4648, with "=" padding and no line breaks):
   anywhere but the end, or a last letter whose fill bits are not zero.
 
 This is the same rule the Rattle version proves (its specs/Lib.antt). The standard
-library's base64 module is not used, so the two halves are written independently.
+library's base64 module is not used, so comparing the halves checks two separate
+programs (written by the same AI agent).
 """
 
 import sys

@@ -96,13 +96,13 @@ Even with `validate=True`, Python's `base64.b64decode` accepts a last letter wit
 
 ## 14. Don't edit a crate while Bazel builds it
 
-A `bazel build` started in the background read the source while new functions were being added to it. It passed, and a later full build of the finished crate settled the question, but a result from that first build can't be trusted to describe either version. Wait for a build to finish before editing what it builds.
+A crate is one Rattle package, such as `base64-rattle`. A `bazel build` started in the background read the source while new functions were being added to it. It passed, and a later full build of the finished crate settled the question, but a result from that first build can't be trusted to describe either version. Wait for a build to finish before editing what it builds.
 
 ## Timings for the Base64 demo
 
 Same machine. Every number below is measured.
 
 - The proof: 14 trial runs (`bazel run //:base64.dev`) and 2 full builds, about 10 minutes by the clock from the first trial run to a passing `bazel build //:base64`. The first trial run in the new module took 38 seconds. A full build of the finished crate, with the library already checked, took 6 seconds.
-- `check_proof_bites.sh`: 8 builds (7 broken versions and the control), about 40 seconds in all.
+- `check_proof_bites.sh`: 8 versions (7 broken and the control), each built with and without proofs, about 40 seconds in all.
 - `compare_base64.py`: about 2 seconds for 6,256 inputs (256 fixed, the rest random), each run through the Rattle program once or twice.
 - Compile and run speed: see `projects/speed/RESULTS.md`. `compile.py` took about 12 minutes, `run.py` about 3.

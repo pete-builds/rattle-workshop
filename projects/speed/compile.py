@@ -9,6 +9,9 @@ The three ways:
   Rattle's speed aim is about debug builds.
 - Rattle without proofs: `rattle build --unproved`, and `--incremental` for edits, as
   Rattle's README describes. Rattle's standard library is taken already built by Bazel.
+  The incremental session rebuilds when it reads a line on its input. The time runs from
+  sending that line to the session's "ok". Before each request, the script checks that the
+  binary has not changed since the edit, so no rebuild happened early.
 - Go: `go build` of go/main.go, which uses Go's own encoding/base64.
 
 The edit is the same kind for all three: the text of the usage line in the program's main
@@ -138,9 +141,18 @@ def rattle_without_proofs(proved_copy):
                 sys.exit("incremental build failed")
         sys.exit("incremental session ended")
 
+    def unchanged_since(stamp):
+        # The session rebuilds only when asked (--watch is the mode that watches files), so the
+        # binary must not have changed between the edit and the request. This checks it.
+        time.sleep(0.5)
+        if out.stat().st_mtime_ns != stamp:
+            sys.exit("the incremental session rebuilt before it was asked: the timing would be wrong")
+
     wait_ok()  # its own first build
     for _ in range(RUNS):
+        stamp = out.stat().st_mtime_ns
         tag = edit(main)
+        unchanged_since(stamp)
         start = time.perf_counter()
         session.stdin.write("\n")
         wait_ok()
@@ -148,7 +160,9 @@ def rattle_without_proofs(proved_copy):
         works(out, tag)
     library = []
     for _ in range(RUNS):
+        stamp = out.stat().st_mtime_ns
         edit_library(copy / "src" / "lib.rt")
+        unchanged_since(stamp)
         start = time.perf_counter()
         session.stdin.write("\n")
         wait_ok()

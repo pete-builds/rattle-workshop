@@ -1,6 +1,6 @@
 # Base64, the Python version
 
-Base64 turns any bytes into text made of 64 safe letters, so the bytes can travel through email, web addresses or anything else that only expects plain text. This half is checked by tests.
+Base64 turns any bytes into text made of 64 safe letters, so the bytes can travel through email, configuration files or anything else that only expects plain text. (A **byte** is a number from 0 to 255, made of 8 **bits**, each a 0 or a 1.) This half is checked by tests.
 
 ## The rule
 
@@ -20,9 +20,9 @@ Three promises follow from the rule:
 2. **Letters only.** The encoder writes only the 64 letters plus `=` padding, and its output is 4 letters for every 3 bytes, rounded up.
 3. **Never crashes.** The decoder never crashes, on any input, and says "invalid" for anything that is not exactly what the encoder would write.
 
-This is the same rule the Rattle version proves. The code here does not use Python's own `base64` module, so the two halves were written separately. `../compare_base64.py` checks all three against each other.
+This is the same rule the Rattle version proves. The code here does not use Python's own `base64` module, so comparing them checks two separate programs. (The same AI agent wrote both.) `../compare_base64.py` checks all three against each other.
 
-**Fill bits.** One byte is 8 bits, but two letters carry 12. The 4 extra bits must be zero. `Zg==` is the letter `f`. `Zh==` differs only in those extra bits, so no encoder writes it, and this decoder calls it invalid. Many decoders, Python's own among them, accept it and quietly return `f`. That means one value has two spellings, which matters when texts are compared or signed.
+**Fill bits.** Each letter carries 6 bits. One byte is 8 bits, but two letters carry 12, so 4 bits are left over. Those must be zero. `Zg==` stands for the byte `f`. `Zh==` differs only in those extra bits, so no encoder writes it, and this decoder calls it invalid. Many decoders, Python's own among them, accept it and quietly return `f`. That means one value has two spellings, which matters when texts are compared or signed.
 
 ## What the tests check
 

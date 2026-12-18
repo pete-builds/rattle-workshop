@@ -40,7 +40,7 @@ bazel build //:base64                       # the proof
 bazel build //cli:cli                       # the program
 printf 'foobar' | bazel-bin/cli/cli encode
 printf 'Zm9vYmFy' | bazel-bin/cli/cli decode
-./check_proof_bites.sh                      # about a minute
+./check_proof_bites.sh                      # under a minute
 bazel build //weak:weak                     # the weak-rule trap
 ```
 
