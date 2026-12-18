@@ -31,3 +31,6 @@ credentials.json
 .DS_Store
 *.swp
 *~
+
+# Python bytecode.
+__pycache__/
