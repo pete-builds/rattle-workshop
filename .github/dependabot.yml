@@ -22,7 +22,8 @@ updates:
   ignore:
   # A new Ubuntu release is a rebuild of the whole toolchain (about 20 GB), not a
   # dependency bump. Digest refreshes of 24.04 still flow, which carries the security fixes.
-  - dependency-name: ubuntu
+  # The name must match the FROM line (docker.io/library/ubuntu), so "ubuntu" alone never matched.
+  - dependency-name: library/ubuntu
     update-types:
     - version-update:semver-major
     - version-update:semver-minor
