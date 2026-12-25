@@ -7,7 +7,7 @@
 # and Claude Code's installer script is fetched without a checksum.
 # The Rust toolchain itself is pinned by antt/rust-toolchain.toml in the Rattle repo.
 
-FROM docker.io/library/ubuntu:24.04@sha256:b70dd3c4c01054b2d52f59986b17a9b070612a0a8eee1bc8a8dde885bd120e18
+FROM docker.io/library/ubuntu:24.04@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
 
 # The container user's IDs. build-image.sh sets them to yours, so files in projects/ stay yours.
 ARG USER_UID=1000
